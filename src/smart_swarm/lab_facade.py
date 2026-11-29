@@ -44,7 +44,8 @@ class ProjectFacade:
             path = trial / name
             if path.is_file():
                 receipts.append({'path': str(path), 'sha256': sha256(path.read_bytes()).hexdigest()})
-        if target.startswith('component-pilot-'):
+        from .lab_technical import TASK
+        if target.startswith('component-pilot-') or target==TASK:
             for suffix in ('','-native-start','-native-finish'):
                 path = self.root/f'{target}{suffix}.json'
                 if path.is_file():
@@ -56,6 +57,9 @@ class ProjectFacade:
                 'pending_work': self.store.interrupted(('pending','unknown')), 'readiness': self.readiness(), 'blockers': self.blockers(card)}
 
     def present_card(self, target):
+        from .lab_technical import TASK, present as technical
+        if target==TASK:
+            return technical(self.config)
         if target == 'station-setup':
             from .lab_setup import present
             return present(self.config,station_card())
@@ -77,7 +81,7 @@ class ProjectFacade:
 
     def blockers(self, card):
         from .lab_station import current
-        if card.get('dataset_intent') in ('technical_setup','technical_operator_pilot'):
+        if card.get('dataset_intent') in ('technical_setup','technical_operator_pilot','technical_hardware_check'):
             return []
         return [] if current(self.config) else ['DISTRIBUTED_SIGHTLINES_UNVERIFIED']
 

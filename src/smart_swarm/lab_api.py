@@ -146,5 +146,6 @@ def wire_card(raw):
             'phases':[{'id':raw['step'],'instruction':raw['instruction'],
                        **{key:raw[key] for key in ('placement','relocation','withheld','reset','assistance') if key in raw}}],
             'allowed_actions':raw['allowed_actions'],'outcome_requirements':raw['outcomes'],
-            'eligibility':'requires_project_and_native_receipts','blockers':[],
-            'native':{'validation':raw['validation'],**({'operator':raw['operator']} if 'operator' in raw else {})}}
+            'eligibility':raw.get('eligibility','requires_project_and_native_receipts'),'blockers':[],
+            'native':{'validation':raw['validation'],**raw.get('native',{}),
+                      **({'operator':raw['operator']} if 'operator' in raw else {})}}

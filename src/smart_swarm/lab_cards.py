@@ -65,7 +65,10 @@ def station_card():
 
 
 def revision(config, task):
-    if task.startswith('component-pilot-'):
+    from .lab_technical import TASK, state_path
+    if task==TASK:
+        path = state_path(config)
+    elif task.startswith('component-pilot-'):
         from .lab_pilot import pilot_path
         path = pilot_path(config, task)
     else:
@@ -83,7 +86,9 @@ def task_list(config, group='development', offset=0, limit=24):
         raise ValueError('Task pagination requires offset >= 0 and limit 1..50')
     if group == 'station_setup':
         from .lab_setup import present
-        return {'tasks':[present(config,station_card())],'total':1}
+        from .lab_technical import present as technical
+        cards = [present(config,station_card()),technical(config)]
+        return {'tasks':cards[offset:offset+limit],'total':len(cards)}
     if group == 'component_pilot':
         from .lab_pilot import pilot_cards, present
         cards = pilot_cards(config)

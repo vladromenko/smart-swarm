@@ -25,7 +25,7 @@ def evidence(config, request):
     state = session_state(config, request['target_id'])
     if state is None:
         return None
-    if action == 'start' and state['status'] in ('placement_recording','preparing','recording'):
+    if action == 'start' and state['status'] in ('placement_recording','preparing','recording','prepared'):
         return {'project_state':state['status'],'original_task':request['target_id']}
     if action == 'mark':
         marker = state.get('markers',{}).get(args['phase'])

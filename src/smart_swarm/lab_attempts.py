@@ -18,7 +18,7 @@ def allocation_id(config, task):
 
 def kind(card):
     value = card.get('dataset_intent',card.get('collection_kind','development'))
-    return {'technical_setup':'station','technical_operator_pilot':'component_pilot',
+    return {'technical_setup':'station','technical_operator_pilot':'component_pilot','technical_hardware_check':'technical_hardware_check',
             'event_memory':'study','paired_control':'paired_control'}.get(value,'development')
 
 
