@@ -13,6 +13,7 @@ from .episode import SPLITS, atomic, load, sha
 from .physical_motor_prefix import CAMERA_ORDER, NativePlacement, export_storage_digest, segment_choice
 from .studio import DATASET_PATTERN, reject_export_storage, rejected_native_exports
 from .studio_export_storage import checked_export_path
+from .so101_modes import arms
 
 SCHEMA = "smart-swarm-native-motor-prefixes-v1"
 CAMERA_KEYS = tuple(f"observation.images.{name}" for name in CAMERA_ORDER)
@@ -80,8 +81,8 @@ def check_segments(segments, *, technical):
                 or binding["camera_keys"] != list(CAMERA_KEYS) or segment["sample_count"] <= 0):
             raise ValueError("Ineligible source, split, cameras or sample count for the native motor corpus")
         if not technical and (segment["outcome"] != "placement_succeeded" or
-                              set(binding["live_calibration_snapshot_hashes"]) != {"leader", "follower"}):
-            raise ValueError("Physical motor prefixes require a witnessed success and both native calibration readbacks")
+                              set(binding["live_calibration_snapshot_hashes"]) != set(arms(binding.get('input_mode','leader')))):
+            raise ValueError("Physical motor prefixes require a witnessed success and mode-required native calibration readbacks")
         register_source(segment, seen_sources, split_by_group)
 
 

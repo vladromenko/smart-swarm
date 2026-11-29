@@ -16,8 +16,8 @@ def base_cards(config=None):
                        'Restore the taped start and keep the final result visible until outcome confirmation.'],
              'setup_media': ['docs/setup/so101-pilot-layout.svg'], 'step': 'component_pilot',
              'instruction': 'Start native recording, demonstrate one placement, save, stop and confirm the actual outcome.',
-             'native_control_profile': 'existing Studio leader and STOP', 'outcomes': ['placement_succeeded','placement_failed','unknown'],
-             'validation': 'Exact native saved episode, wrist/top order, both calibrations and observed assistance',
+             'native_control_profile': 'existing Studio selected manual or leader mode and STOP', 'outcomes': ['placement_succeeded','placement_failed','unknown'],
+             'validation': 'Exact native saved episode, wrist/top order, mode-required calibration and observed assistance',
              'allowed_actions': ['start','start_recording','finish_recording','stop_recording','observe_pilot','review_pilot']}
             for i in range(1,5)]
 
@@ -66,13 +66,14 @@ def observe(config, task, args):
 
 
 def present(config, card):
+    from .so101_modes import selected
     state = load(pilot_path(config,card['task_id'])) if pilot_path(config,card['task_id']).exists() else {}
     task = card['task_id']
     start = config['data_root']/'lab'/f'{task}-native-start.json'
     finish = config['data_root']/'lab'/f'{task}-native-finish.json'
     step, actions, instruction = 'prepare',['start'],'Place one cube and an open carrier in both views, then prepare this attempt.'
     if state:
-        step, actions, instruction = 'prepared',['start_recording','close_incomplete'],'Enable the approved native leader control, then start recording.'
+        step, actions, instruction = 'prepared',['start_recording','close_incomplete'],'Enable the approved native '+selected(config)+' control, then start recording.'
     if start.exists():
         step, actions, instruction = 'record',['finish_recording','close_incomplete'],'Perform the placement. Finish and save even if the action fails.'
     if finish.exists():

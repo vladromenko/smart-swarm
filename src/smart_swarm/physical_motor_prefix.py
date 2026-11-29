@@ -7,12 +7,13 @@ from pathlib import Path
 from .contract import json_bytes
 from .episode import atomic, load, rows, sha
 from .studio import recorded_calibration
+from .so101_modes import arms,episode_mode
 
 CAMERA_ORDER = ("wrist", "top")
 MOTOR_FAMILIES = ("F1", "F3", "F4", "F5")
 MINIMUM_PREFIX_ROWS = 30
 RECORDED_EXPORT_FIELDS = ("source", "technical_only", "source_frame_manifest_sha256", "live_calibration_snapshot_hashes",
-                          "camera_keys", "joint_units", "action_semantics", "source_task", "nominal_fps")
+                          "camera_keys", "joint_units", "action_semantics", "source_task", "nominal_fps",'input_mode')
 
 
 def episode_directory(config, state):
@@ -107,9 +108,11 @@ def official_prefix(export, episode, begin, stop, *, technical=False, storage_di
             or bool(metadata["test_only"]) != technical or sorted(native_cameras) != sorted(CAMERA_ORDER)
             or metadata["source_hashes"].get(f"{relative}/frames.jsonl") != observed_hash):
         raise ValueError("The official two-camera export is missing this exact native episode or has an ineligible source")
-    calibration = recorded_calibration(load(episode / "episode.json"), metadata)
-    if not technical and len(calibration) != 2:
-        raise ValueError("Both original native live calibration readbacks must match the export snapshot")
+    raw_metadata=load(episode/'episode.json')
+    input_mode=episode_mode(raw_metadata)
+    calibration = recorded_calibration(raw_metadata, metadata)
+    if not technical and set(calibration) != set(arms(input_mode)):
+        raise ValueError("Mode-required original native live calibration readbacks must match the export snapshot")
     raw = rows(frame_path)
     approved = list(native_episode_rows(export, relative))
     if not 0 <= begin < stop <= len(raw) or len(raw) != len(approved):
@@ -128,7 +131,7 @@ def official_prefix(export, episode, begin, stop, *, technical=False, storage_di
             "native_export_camera_order": native_cameras, "live_calibration_snapshot_hashes": calibration,
             "camera_keys": [f"observation.images.{name}" for name in CAMERA_ORDER], "joint_units": metadata["joint_units"],
             "source_task": approved[begin]["task"], "action_semantics": metadata["action_semantics"],
-            "source": admitted_source, "technical_only": technical, "future_actions_stop_exclusive": first + stop}
+            "source": admitted_source, "technical_only": technical, "future_actions_stop_exclusive": first + stop,'input_mode':input_mode}
 
 
 def store_prefix(trial, choice, binding):
@@ -142,7 +145,7 @@ def store_prefix(trial, choice, binding):
         if observed != choice:
             raise ValueError("The replacement export changed the witnessed placement range or source group")
         prior_export = previous["native_export"]
-        if any(prior_export.get(key) != binding.get(key) for key in RECORDED_EXPORT_FIELDS):
+        if any(prior_export.get(key,'leader' if key=='input_mode' else None) != binding.get(key,'leader' if key=='input_mode' else None) for key in RECORDED_EXPORT_FIELDS):
             raise ValueError("The replacement export changed the recorded calibration or action contract")
         history = trial / "motor-segment-history"
         history.mkdir(exist_ok=True)

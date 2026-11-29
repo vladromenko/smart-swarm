@@ -30,6 +30,8 @@ def phase_authority(task_kind, step):
 
 
 def workflow(config, task, card, step, actions, context=None):
+    from .so101_modes import selected,requirements
+    input_mode=selected(config)
     task_kind = kind(card)
     state = session_state(config,task) or {}
     authority = phase_authority(task_kind,step)
@@ -46,9 +48,9 @@ def workflow(config, task, card, step, actions, context=None):
     return {'version':VERSION,'task_kind':task_kind,'task_id':task,'allocation_id':allocation_id(config,task),
             'attempt_id':task if state else None,'parent_attempt_id':card.get('parent_attempt_id'),'attempt_number':card.get('attempt_number',1),
             'ordered_phases':list(PHASES if task_kind in ('station','component_pilot') else STORY_PHASES),
-            'current_phase':phase,'journal_state':step,'recommended_action':recommendation(recommended,context or {}),
+            'current_phase':phase,'journal_state':step,'recommended_action':recommendation(recommended,context or {},input_mode),
             'phase_authority':authority,'required_phase':required_phase,
-            'participants':participants(task_kind,authority,availability(config)),
+            'participants':participants(task_kind,authority,availability(config),input_mode),'input_mode':requirements(input_mode),
             'observation_fields':observation_fields(required_phase,task_kind,card.get('family')),
             'instructions':{key:card[key] for key in ('placement','relocation','withheld','reset') if key in card},
             'source':{'authority':'Smart Swarm project journal','observed_unix_s':time.time(),'freshness':'current_project_read'},
@@ -59,9 +61,9 @@ def workflow(config, task, card, step, actions, context=None):
             'pending_work':(context or {}).get('pending_work',[]),'next_eligible_task':following(config,card)}
 
 
-def recommendation(action, context):
+def recommendation(action, context,input_mode='leader'):
     requirements = {'start':['Current attended native qualification','Idle writer','Verified scene setup'],
-        'start_recording':['Explicit operator start','Approved native leader control','Current native STOP generation'],
+        'start_recording':['Explicit operator start','Approved native '+input_mode+' control','Current native STOP generation'],
         'observe_pilot':['Completed exact native save','Native control stopped','Scene unchanged'],
         'mark':['Observe the current phase immediately','Use the phase recorder timing authority'],
         'replace_attempt':['Retained technical invalidity','Preserved source group and split'],
@@ -83,8 +85,8 @@ def following(config, card):
     return next_task(config,cards)
 
 
-def participants(task_kind, authority, observed=None):
-    roles = [('so101','placement witness','studio','leader_arm')]
+def participants(task_kind, authority, observed=None,input_mode='leader'):
+    roles = [('so101','placement witness','studio','manual_joint_jog' if input_mode=='manual' else 'leader_arm')]
     if task_kind not in ('station','component_pilot'):
         roles += [('tank','relocation witness','explorer','keyboard_or_gamepad'),
                   ('rosmaster','memory receiver','explorer','keyboard_or_gamepad')]

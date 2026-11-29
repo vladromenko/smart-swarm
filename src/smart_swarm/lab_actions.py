@@ -24,15 +24,7 @@ def native_record(config, task, action, args):
     raw = native_request(config, '/api/status')['recording']
     dataset = state['studio_dataset_id']
     if action == 'start_recording':
-        opened = config['data_root'] / 'lab' / f'{task}-native-start.json'
-        if opened.exists() or raw.get('active') or args != {'explicit_user_start': True}:
-            raise ValueError('Recording needs an explicit operator start and idle native writer')
-        status = native_status(config)
-        result = native_request(config, '/api/record/start', {'dataset_id': dataset, 'episode_count':1, 'auto_advance':False,
-                                'expected_stop_generation': status['native_stop_generation']})
-        opened.parent.mkdir(parents=True,exist_ok=True)
-        atomic(opened, {'acknowledgement':result,'dataset_id':dataset})
-        return result
+        return native_start(config,task,dataset,raw,args)
     if not raw.get('active') or raw.get('dataset_id') != dataset:
         raise ValueError('The native writer does not belong to this project attempt')
     if raw.get('episode_id') in state['preexisting_native_episode_ids']:
@@ -50,6 +42,27 @@ def native_record(config, task, action, args):
     atomic(path, {'acknowledgement': acknowledgement, 'native_episode_id': raw.get('episode_id'),
                   'meaning': 'Native save requested. Admission awaits completed writer and source readback.'})
     return acknowledgement
+
+
+def native_start(config,task,dataset,raw,args):
+    from .studio import native_status,native_request
+    from .attended_so101 import attended_status
+    from .so101_modes import mode
+    opened=config['data_root']/'lab'/f'{task}-native-start.json'
+    if opened.exists() or raw.get('active') or args.get('explicit_user_start') is not True or set(args)-{'explicit_user_start','input_mode'}:
+        raise ValueError('Recording needs an explicit operator start and idle native writer')
+    input_mode=mode(args.get('input_mode','leader'))
+    status=native_status(config)
+    active_mode=status.get('native_following_readback',{}).get('input_mode','leader')
+    if status.get('teleoperation_active') and active_mode!=input_mode:
+        raise ValueError('The active native SO101 input mode differs from this recording request')
+    if not attended_status(config,status,input_mode)['current']:
+        raise ValueError('Complete the current attended SO101 '+input_mode+' and STOP check before recording')
+    result=native_request(config,'/api/record/start',{'dataset_id':dataset,'episode_count':1,'auto_advance':False,
+                          'input_mode':input_mode,'expected_stop_generation':status['native_stop_generation']})
+    opened.parent.mkdir(parents=True,exist_ok=True)
+    atomic(opened,{'acknowledgement':result,'dataset_id':dataset,'input_mode':input_mode})
+    return result
 
 
 def relocation(config, task):
@@ -135,7 +148,7 @@ def auxiliary(config, request):
         from .lab_readiness import inspect
         return inspect(config)
     if action == 'begin_attended_check':
-        return attended_begin(config)
+        return attended_begin(config,args)
     if action == 'confirm_attended_check':
         return attended_finish(config, args)
     if action == 'capture_station':

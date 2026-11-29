@@ -81,6 +81,8 @@ def native_controls_idle(status):
 def following_readback(teleop, calibration):
     keys = ("state", "phase", "last_sample_ns", "samples", "error", "stop_errors")
     return {**{key: teleop.get(key) for key in keys}, "source": (teleop.get("provenance") or {}).get("source"),
+            "input_mode":teleop.get('input_mode',(teleop.get('provenance') or {}).get('input_mode','leader')),
+            "manual_command_evidence":teleop.get('manual_command_evidence'),
             "calibration_sha256": {arm: calibration.get(arm, {}).get("snapshot_sha256")
                                    for arm in ("leader", "follower")}}
 
@@ -131,10 +133,11 @@ def require_recording_lease(config):
 
 
 def recorded_calibration(episode, dataset):
+    from .so101_modes import arms,episode_mode
     readbacks = episode.get("provenance", {}).get("live_calibration", {})
     recorded = dataset.get("calibration", {}).get("files", {})
     matches = {}
-    for arm in ("leader", "follower"):
+    for arm in arms(episode_mode(episode)):
         value = recorded.get(arm, {}).get("sha256")
         readback = readbacks.get(arm, {})
         if value and readback.get("verified_live") is True and readback.get("snapshot_sha256") == value:
@@ -541,6 +544,7 @@ def verified_pilot_episode(record, validation):
 
 
 def pilot_outcome_category(record, label, validation):
+    from .so101_modes import arms,episode_mode
     if label is None:
         return "unknown", "outcome_unknown", ["terminal_observation_needed"]
     outcome = label["outcome"]
@@ -556,7 +560,7 @@ def pilot_outcome_category(record, label, validation):
     if not recording or label.get("assistance") != "attended_native_motion":
         reason = "outcome_not_bound_to_native_recording" if not recording else "native_only_placement_not_confirmed"
         return outcome, "motor_review_excluded", [reason]
-    if len(recorded_calibration(record["metadata"], validation)) != 2:
+    if set(recorded_calibration(record["metadata"], validation)) != set(arms(episode_mode(record['metadata']))):
         return outcome, "motor_review_excluded", ["native_calibration_readbacks_unverified"]
     return outcome, "eligible_for_motor_review", []
 

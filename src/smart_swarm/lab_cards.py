@@ -58,10 +58,10 @@ def station_card():
                       'Check pickup, release and final containment in wrist and top views.',
                       'For mobile stories verify that Tank and ROSMASTER can see the chosen destination and evaluator scene.'],
             'setup_media': ['docs/setup/table-floor-station.svg'], 'step': 'attended_setup',
-            'instruction': 'Check camera framing, follow the native leader and use STOP hands. Confirm only after readback.',
+            'instruction': 'Select manual jog or leader mode, check camera framing and native control, then use STOP. Confirm only after readback.',
             'allowed_actions': ['capture_station', 'begin_attended_check', 'confirm_attended_check', 'readiness', 'submit_job', 'confirm_station', 'freeze_study'],
             'native_control_profile': 'existing Studio controls', 'outcomes': ['verified', 'unverified'],
-            'validation': 'New native following and calibration readback followed by a new confirmed STOP'}
+            'validation': 'New mode-specific native motion and required calibration readback followed by a new confirmed STOP'}
 
 
 def revision(config, task):
@@ -74,6 +74,7 @@ def revision(config, task):
     paths = [config['data_root']/'lab'/f'{task}-{suffix}.json' for suffix in ('native-start','native-finish')]
     paths += [config['data_root']/'lab'/name for name in ('replacement-attempts.json','station-profile.json','station-views.json','attended-window.json')]
     paths.append(config['data_root']/'so101-pilot/attended-preflight.json')
+    paths.append(config['data_root']/'so101-pilot/attended-preflight-manual.json')
     return sha256(value + b''.join(p.read_bytes() for p in paths if p.exists())).hexdigest()
 
 
