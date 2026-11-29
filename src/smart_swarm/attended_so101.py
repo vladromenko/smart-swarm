@@ -25,8 +25,8 @@ def receipt_path(config,input_mode='leader'):
     return root / 'so101-pilot' / name if root else None
 
 
-def pilot_readiness(config,input_mode=None):
-    input_mode=mode(input_mode or selected(config))
+def pilot_readiness(config,input_mode='leader'):
+    input_mode=mode('leader' if input_mode is None else input_mode)
     native = native_status(config)
     attended = attended_status(config, native,input_mode)
     dataset, issues = None, []
@@ -155,11 +155,33 @@ def attended_status(config, native,input_mode=None):
         verify_window(before, after, record["started_monotonic_ns"], record["finished_monotonic_ns"],input_mode)
         if any(native['native_device_identities'][key]!=after['native_device_identities'][key] for key in devices(input_mode)):
             raise ValueError("The connected Studio devices changed since the attended check")
-        if any(native['native_following_readback']['calibration_sha256'][arm]!=after['native_following_readback']['calibration_sha256'][arm] for arm in arms(input_mode)):
-            raise ValueError("Studio calibration readback changed since the attended check")
+        calibration_current(native,after,input_mode)
         if native["native_stop_check_required"] or native["native_stop_generation"] < after["native_stop_generation"]:
             raise ValueError("Studio STOP evidence is no longer current")
         return {"current": True,'input_mode':input_mode, "receipt": str(path), "sha256": sha(path),
                 "verified_stop_generation": after["native_stop_generation"]}
     except (OSError, ValueError, TypeError, KeyError, ProtocolError) as error:
         return {"current": False,'input_mode':input_mode, "receipt": str(path), "reason": str(error)}
+
+
+def calibration_current(native, after, input_mode):
+    """Retain original live evidence only when current saved files prove continuity."""
+    report = native['native_following_readback']
+    expected = after['native_following_readback']['calibration_sha256']
+    saved = native.get('native_saved_calibration')
+    if saved is not None:
+        if not isinstance(saved,dict) or not isinstance(saved.get('sha256'),dict):
+            raise ValueError('Studio saved calibration files could not be validated')
+        stamp = saved.get('checked_monotonic_ns')
+        if (saved.get('valid') is not True or saved.get('source')!='validated_saved_calibration_files'
+                or saved.get('live_readback') is not False or type(stamp) is not int or stamp<=0):
+            raise ValueError('Studio saved calibration files could not be validated')
+        if any(saved.get('sha256',{}).get(arm)!=expected[arm] for arm in arms(input_mode)):
+            raise ValueError('Studio saved calibration files changed since the attended check')
+    latest = report.get('explicit_input_mode',report.get('input_mode'))
+    for arm in arms(input_mode):
+        value = report['calibration_sha256'].get(arm)
+        if value is not None and value!=expected[arm]:
+            raise ValueError('Studio calibration readback changed since the attended check')
+        if value is None and (saved is None or latest not in ('leader','manual') or latest==input_mode):
+            raise ValueError('Studio calibration live readback is unavailable for this attended check')

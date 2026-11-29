@@ -118,3 +118,37 @@ def test_missing_or_conflicting_start_proof_cannot_attach_unrelated_saves(pilot,
             saving.refresh(config,TASK)
     assert sha(path)==before and 'raw_save' not in load(path)
     native.assert_not_called()
+
+
+@pytest.mark.parametrize('status',['placement_recording','incomplete'])
+def test_manual_prepared_mode_is_retained_through_exact_session_save_recovery(pilot, monkeypatch, status):
+    from smart_swarm.lab_pilot_mode import selection
+    config,path = pilot
+    state = load(path);state.update(input_mode='manual',status=status,reason='Retained fixture interruption')
+    atomic(path,state)
+    opened = path.parent/f'{TASK}-native-start.json'
+    receipt = load(opened);receipt['input_mode']='manual';atomic(opened,receipt)
+    current = episode(config,'ep_manual_current',SESSION)
+    current['metadata']['input_mode']='manual'
+    manifest = config['studio_project']/'data'/DATASET/'episodes'/current['id']/'episode.json'
+    atomic(manifest,current['metadata'])
+    atomic(path.parent/'attended-window.json',{'input_mode':'leader'})
+    monkeypatch.setattr(saving,'native_request',Mock(return_value=[current]))
+    assert saving.refresh(config,TASK)['status']=='saved'
+    saved = load(path)
+    assert saved['input_mode']=='manual' and saved['status']==status and saved['reason']==state['reason']
+    assert selection(config,TASK)['selected']=='manual' and selection(config,TASK)['bound']
+    assert saving.refresh(config,TASK)['raw_save']['recording']==saved['raw_save']['recording']
+
+
+def test_even_exact_session_cannot_save_a_different_mode_than_prepared(pilot, monkeypatch):
+    config,path = pilot
+    state = load(path);state['input_mode']='manual';atomic(path,state)
+    opened = path.parent/f'{TASK}-native-start.json'
+    receipt = load(opened);receipt['input_mode']='manual';atomic(opened,receipt)
+    row = episode(config,'ep_wrong_mode',SESSION)
+    row['metadata']['input_mode']='leader'
+    monkeypatch.setattr(saving,'native_request',Mock(return_value=[row]))
+    original = sha(path)
+    assert saving.refresh(config,TASK)['status']=='pending'
+    assert sha(path)==original and 'raw_save' not in load(path)

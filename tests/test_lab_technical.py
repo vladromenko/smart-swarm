@@ -213,6 +213,8 @@ def test_placement_qualification_stays_pending_and_scientific_actions_are_reject
     technical.prepare(config,{})
     native.enable_manual()
     monkeypatch.setattr('smart_swarm.attended_so101.attended_status',lambda *_:{'current':False})
+    atomic(config['data_root']/'lab/component-pilot-1.json',
+           {'studio_dataset_id':native.metadata['dataset_id'],'input_mode':'manual'})
     with pytest.raises(ValueError,match='attended'):
         lab_actions.native_start(config,'component-pilot-1',native.metadata['dataset_id'],native.raw,
                                  {'explicit_user_start':True,'input_mode':'manual'})

@@ -60,6 +60,10 @@ def replace(config, task, arguments):
     item = {'attempt_id':f'{allocation}-attempt-{number}', 'allocation_id':allocation,
             'parent_attempt_id':task,'attempt_number':number,'source_group_id':card.get('source_group_id'),
             'split':card['split'],'kind':kind(card),'rule':REVISION,'technical_reason':state.get('reason')}
+    if item['kind']=='component_pilot':
+        from .lab_pilot_mode import selection
+        prepared=selection(config,task)
+        if prepared['source']!='original_leader_default':item['input_mode']=prepared['selected']
     current['attempts'].append(item)
     directory = config['data_root']/'lab'
     directory.mkdir(parents=True,exist_ok=True)

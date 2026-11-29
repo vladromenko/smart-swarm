@@ -28,12 +28,16 @@ def refresh(config, task, *, path=None):
     session = started_session(config,task,dataset)
     if session is None:
         return {'status':'pending','reason':'Waiting for the exact native Start session receipt'}
+    from .lab_pilot_mode import selection
+    from .so101_modes import episode_mode
+    input_mode = selection(config,task,state)['selected'] if task.startswith('component-pilot-') else None
     records = native_request(config,f'/api/episodes/{dataset}?include_frames=false')
     finish = config['data_root']/'lab'/f'{task}-native-finish.json'
     expected = load(finish).get('native_episode_id') if finish.exists() else state.get('native_episode_id')
     candidates = [row for row in records if row['id'] not in state['preexisting_native_episode_ids']
                   and row['storage']=='episodes' and row['metadata'].get('status')=='complete'
                   and row['metadata'].get('dataset_id')==dataset and row['metadata'].get('session_id')==session
+                  and (input_mode is None or episode_mode(row['metadata'])==input_mode)
                   and (expected is None or row['id']==expected)]
     if not candidates:
         return {'status':'pending','reason':'Native writer has no completed save for this attempt'}

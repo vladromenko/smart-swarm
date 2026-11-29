@@ -32,8 +32,14 @@ def phase_authority(task_kind, step):
 def workflow(config, task, card, step, actions, context=None):
     from .so101_modes import selected,requirements
     task_kind = kind(card)
-    input_mode='manual' if task_kind=='technical_hardware_check' else selected(config)
+    if task_kind=='component_pilot':
+        from .lab_pilot_mode import selection
+        prepared_mode=selection(config,task)
+        input_mode=prepared_mode['selected']
+    else:
+        input_mode='manual' if task_kind=='technical_hardware_check' else selected(config)
     mode_requirements = requirements(input_mode)
+    if task_kind=='component_pilot':mode_requirements.update(bound=prepared_mode['bound'],source=prepared_mode['source'])
     if task_kind=='technical_hardware_check':mode_requirements['supported']=['manual']
     state = session_state(config,task) or {}
     authority = phase_authority(task_kind,step)

@@ -137,7 +137,7 @@ def test_prepare_creates_existing_native_binding_without_starting_recording(tmp_
         calls.append(('prepare_dataset',create))
         return {'dataset_id':'fixture-dataset'}
     monkeypatch.setattr(lab_pilot,'native_binding',binding)
-    monkeypatch.setattr(lab_pilot,'pilot_readiness',lambda _: {'status':'READY_FOR_SO101_PILOT'})
+    monkeypatch.setattr(lab_pilot,'pilot_readiness',lambda _,input_mode='leader': {'status':'READY_FOR_SO101_PILOT'})
     monkeypatch.setattr(lab_pilot,'native_request',lambda _,endpoint:calls.append(('read_only',endpoint)) or [])
     state = lab_pilot.start(config,'component-pilot-1')
     assert calls==[('prepare_dataset',True),('read_only','/api/episodes/fixture-dataset?include_frames=false')]

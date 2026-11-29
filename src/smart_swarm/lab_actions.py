@@ -54,7 +54,11 @@ def native_start(config,task,dataset,raw,args):
     opened=config['data_root']/'lab'/f'{task}-native-start.json'
     if opened.exists() or raw.get('active') or args.get('explicit_user_start') is not True or set(args)-{'explicit_user_start','input_mode'}:
         raise ValueError('Recording needs an explicit operator start and idle native writer')
-    input_mode=mode(args.get('input_mode','leader'))
+    if task.startswith('component-pilot-'):
+        from .lab_pilot_mode import recording_mode
+        input_mode=recording_mode(config,task,dataset,args)
+    else:
+        input_mode=mode(args.get('input_mode','leader'))
     status=native_status(config)
     active_mode=status.get('native_following_readback',{}).get('input_mode','leader')
     if status.get('teleoperation_active') and active_mode!=input_mode:
@@ -97,7 +101,7 @@ def review(config):
 def component(config, task, name, args):
     from .lab_pilot import start
     from .lab_pilot_save import observe, review, refresh, retain
-    handlers = {'start':lambda:start(config,task), 'observe_pilot':lambda:observe(config,task,args),
+    handlers = {'start':lambda:start(config,task,args), 'observe_pilot':lambda:observe(config,task,args),
                 'review_pilot':lambda:review(config,task), 'refresh':lambda:refresh(config,task),
                 'close_incomplete':lambda:retain(config,task,args)}
     if name not in handlers:

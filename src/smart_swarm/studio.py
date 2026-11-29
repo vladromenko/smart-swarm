@@ -67,10 +67,23 @@ def native_status(config):
             "learning_job_active": any(job.get("kind") in ("train", "annotate") for job in active),
             "native_stop_generation": report["hardware_stop_generation"],
             "native_following_readback": following_readback(teleop, readback),
+            "native_saved_calibration": saved_calibration_status(config),
             "native_device_identities": {key: inventory.get(key, {}).get("resolved_path") for key in devices},
             "native_camera_preview": preview_status(report["preview"]),
             "native_resources": resource_readback(report["resources"]),
             "physical_preflight_verified": False}
+
+
+def saved_calibration_status(config):
+    """Saved-file continuity only; this read never qualifies live calibration."""
+    try:
+        value = native_request(config,'/api/lab/calibration')
+        if not isinstance(value,dict):
+            raise ValueError('Native saved calibration response is not an object')
+        return value
+    except (OSError,ValueError,TypeError) as error:
+        return {'valid':False,'source':'validated_saved_calibration_files','live_readback':False,
+                'reason':str(error)}
 
 
 def native_controls_idle(status):
@@ -82,6 +95,7 @@ def following_readback(teleop, calibration):
     keys = ("state", "phase", "last_sample_ns", "samples", "error", "stop_errors")
     return {**{key: teleop.get(key) for key in keys}, "source": (teleop.get("provenance") or {}).get("source"),
             "input_mode":teleop.get('input_mode',(teleop.get('provenance') or {}).get('input_mode','leader')),
+            "explicit_input_mode":teleop.get('input_mode',(teleop.get('provenance') or {}).get('input_mode')),
             "manual_command_evidence":teleop.get('manual_command_evidence'),
             "calibration_sha256": {arm: calibration.get(arm, {}).get("snapshot_sha256")
                                    for arm in ("leader", "follower")}}

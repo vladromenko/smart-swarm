@@ -37,14 +37,16 @@ class HomebrainProject:
         from .lab_operator import workflow
         operator = workflow(self.domain.config,target,self.domain.present_card(target),raw['step'],raw['allowed_actions'],raw)
         number = self.domain.store.revision(target, raw['revision'])
+        project_state = {'task_revision_sha256':raw['revision'],'operator':operator,'required_phase':operator['required_phase']}
+        if operator['task_kind']=='component_pilot':
+            project_state.update(input_mode=operator['input_mode']['selected'],input_mode_bound=operator['input_mode']['bound'])
         return {'contract_version':VERSION, 'session_id':raw['session_id'], 'project_id':raw['project_id'],
                 'task_id':target, 'robot_id':operator['phase_authority']['subject_robot'], 'domain':'physical', 'revision':number, 'state':raw['step'],
                 'instruction':raw['instruction'], 'permitted_actions':raw['allowed_actions'],
                 'native_ids':{key:value for key,value in raw['native_ids'].items() if value is not None},
                 'readiness':raw['readiness'], 'recording':{}, 'receipts':raw['receipts'],
                 'pending_work':[{'operation_id':identifier,'action':req['action'],'status':self.domain.store.operation(identifier)['status']} for identifier,req in raw['pending_work']],
-                'blockers':raw['blockers'], 'recovery':None, 'project_state':{'task_revision_sha256':raw['revision'],
-                 'operator':operator,'required_phase':operator['required_phase']}}
+                'blockers':raw['blockers'], 'recovery':None, 'project_state':project_state}
 
     def action(self, request):
         allowed = {'contract_version','project_id','session_id','target_id','action','expected_revision','idempotency_key','arguments'}
