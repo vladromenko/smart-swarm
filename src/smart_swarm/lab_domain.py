@@ -46,7 +46,7 @@ def phase(config, task):
     if status == 'placement_recording':
         if 'placement_closed' in markers:
             return 'save_placement', ['finish_recording', 'start_mobile', 'close_incomplete'], 'Save the native episode and stop controls. Keep the carrier fixed.'
-        return status, ['start_recording', 'mark', 'finish_recording', 'close_incomplete'], 'Use the native leader arm. Confirm the observed placement after withdrawal.'
+        return status, ['start_recording', 'mark', 'finish_recording', 'close_incomplete'], 'Use the selected native SO101 input mode. Confirm the observed placement after withdrawal.'
     if status == 'preparing':
         return status, ['refresh'], 'Waiting for the native Explorer acknowledgement.'
     if 'relocation_closed' in markers:
