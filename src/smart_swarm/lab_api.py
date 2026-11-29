@@ -39,7 +39,9 @@ class HomebrainProject:
         number = self.domain.store.revision(target, raw['revision'])
         project_state = {'task_revision_sha256':raw['revision'],'operator':operator,'required_phase':operator['required_phase']}
         if operator['task_kind']=='component_pilot':
-            project_state.update(input_mode=operator['input_mode']['selected'],input_mode_bound=operator['input_mode']['bound'])
+            from .lab_pilot_mode import qualifications
+            project_state.update(input_mode=operator['input_mode']['selected'],input_mode_bound=operator['input_mode']['bound'],
+                                 input_mode_qualification=qualifications(self.domain.config))
         return {'contract_version':VERSION, 'session_id':raw['session_id'], 'project_id':raw['project_id'],
                 'task_id':target, 'robot_id':operator['phase_authority']['subject_robot'], 'domain':'physical', 'revision':number, 'state':raw['step'],
                 'instruction':raw['instruction'], 'permitted_actions':raw['allowed_actions'],

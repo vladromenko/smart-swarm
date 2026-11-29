@@ -5,6 +5,28 @@ from .episode import load
 from .so101_modes import episode_mode, mode
 
 
+def qualifications(config):
+    """One passive current read for both modes; cached readiness is not qualification."""
+    from .attended_so101 import attended_status
+    from .contract import ProtocolError
+    from .studio import native_status
+    try:
+        native = native_status(config)
+        return {value:qualification_result(attended_status(config,native,value)) for value in ('leader','manual')}
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,ProtocolError) as error:
+        return {value:{'current':False,'input_mode':value,
+                'reason_code':'ATTENDED_QUALIFICATION_REQUIRED',
+                'reason':'Current Studio qualification is unavailable: '+str(error)} for value in ('leader','manual')}
+
+
+def qualification_result(result):
+    if result['current']:
+        return result
+    missing = 'Studio calibration live readback is unavailable for this attended check'
+    return {**result,'reason_code':'CURRENT_NATIVE_READBACK_REQUIRED' if result.get('reason')==missing
+            else 'ATTENDED_QUALIFICATION_REQUIRED'}
+
+
 def saved_state(config, task):
     from .lab_pilot import pilot_path
     path = pilot_path(config,task)
