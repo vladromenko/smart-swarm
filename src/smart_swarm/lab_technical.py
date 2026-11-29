@@ -10,7 +10,7 @@ TASK = 'so101-technical-hardware-check'
 PURPOSE = 'technical_hardware_check'
 SETTINGS = {'recording_protocol':PURPOSE,'recording_actor':'codex_agent',
             'user_attended_authorization':True,'training_demonstration':False,
-            'recording_outcome':'unknown','assisted':True,'episode_seconds':5,
+            'recording_outcome':'unknown','assisted':True,
             'auto_advance':False,'keep_open':False,'auto_annotate':False,'sam_live_preview':False}
 
 

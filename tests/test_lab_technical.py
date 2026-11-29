@@ -242,3 +242,9 @@ def test_raw_receipt_rejects_foreign_or_relabelled_episode_and_changed_source(fi
     (manifest.parent/'frames.jsonl').write_text('{}\n{}\n')
     with pytest.raises(ValueError,match='count changed'):
         technical.refresh(config)
+
+
+def test_diagnostic_uses_native_duration_default_and_never_changes_motion_limits():
+    from smart_swarm.lab_technical import SETTINGS
+    assert 'episode_seconds' not in SETTINGS
+    assert not {'max_step_degrees','max_speed_degrees_s','max_gripper_step'} & SETTINGS.keys()
