@@ -102,6 +102,8 @@ def execute(config, request):
     if name in ('start_recording', 'finish_recording','stop_recording'):
         return native_record(config, task, name, args)
     if name == 'mark':
+        if args.get('phase')!='relocation_closed' and args.get('assistance')=='unknown':
+            args = {**args,'assistance':None}
         return mark(config, task, **args)
     if name == 'start_mobile':
         return start_relocation(config, task)

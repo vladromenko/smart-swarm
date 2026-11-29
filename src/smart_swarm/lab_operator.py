@@ -5,8 +5,8 @@ from .lab_domain import session_state
 from .episode import load
 
 VERSION = 'smart-swarm.operator.v1'
-PHASES = ('setup','prepare','record','save','observe','review','reset')
-STORY_PHASES = ('setup','placement','save_placement','mobile_lead_in','relocation','settled_capture','pending_reveal','review','reset')
+PHASES = ('setup','prepare','prepared','record','save','observe','review','reset','retained')
+STORY_PHASES = ('setup','placement','save_placement','mobile_lead_in','relocation','settled_capture','pending_reveal','review','reset','retained')
 LABELS = {'start':'Prepare attempt','start_recording':'Start recording','finish_recording':'Finish and save',
           'stop_recording':'Stop recording','observe_pilot':'Confirm outcome','review_pilot':'Validate saved attempt',
           'mark':'Confirm observed event','start_mobile':'Start mobile evidence','grant_relocation':'Begin relocation',
@@ -19,8 +19,11 @@ LABELS = {'start':'Prepare attempt','start_recording':'Start recording','finish_
 def phase_authority(task_kind, step):
     mobile = step in ('mobile_lead_in','relocation','settled_capture')
     recorder = 'explorer' if mobile else 'studio'
-    return {'recorder':recorder,'event_time':'native Homebrain monotonic boundary at observation',
-            'annotation_time':'separate operator submission timestamp', 'control_target':None if mobile else 'so101',
+    controls = step in ('setup','prepare','prepared','record','placement','placement_recording','attended_setup')
+    return {'recorder':recorder,'event_time':('native saved frame timestamps; annotation does not infer an event'
+            if task_kind=='component_pilot' else 'native Homebrain monotonic boundary at observation'),
+            'annotation_time':'separate operator submission timestamp', 'control_target':'so101' if controls else None,
+            'subject_robot':'tank' if mobile else 'rosmaster' if step in ('pending_reveal','review','complete') else 'so101',
             'requires_writer_recording':step in ('placement','record','placement_recording'),
             'permits_observation_with_studio_idle':mobile}
 
@@ -29,6 +32,8 @@ def workflow(config, task, card, step, actions, context=None):
     task_kind = kind(card)
     state = session_state(config,task) or {}
     authority = phase_authority(task_kind,step)
+    phase = {'placement_recording':'placement','preparing':'mobile_lead_in','complete':'review',
+             'incomplete':'retained','rejected':'retained','attended_setup':'setup'}.get(step,step)
     recommended = next((name for name in actions if name not in ('readiness','close_incomplete','stop_recording')), None)
     required_phase = None
     if task_kind in ('development','study','paired_control') and state.get('markers') is not None and state.get('card'):
@@ -38,9 +43,10 @@ def workflow(config, task, card, step, actions, context=None):
     return {'version':VERSION,'task_kind':task_kind,'task_id':task,'allocation_id':allocation_id(config,task),
             'attempt_id':task if state else None,'parent_attempt_id':card.get('parent_attempt_id'),
             'ordered_phases':list(PHASES if task_kind in ('station','component_pilot') else STORY_PHASES),
-            'current_phase':step,'recommended_action':recommendation(recommended,context or {}),
+            'current_phase':phase,'journal_state':step,'recommended_action':recommendation(recommended,context or {}),
             'phase_authority':authority,'required_phase':required_phase,
-            'participants':participants(task_kind,authority,availability(config)), 'observation_fields':observation_fields(required_phase,task_kind),
+            'participants':participants(task_kind,authority,availability(config)),
+            'observation_fields':observation_fields(required_phase,task_kind,card.get('family')),
             'instructions':{key:card[key] for key in ('placement','relocation','withheld','reset') if key in card},
             'source':{'authority':'Smart Swarm project journal','observed_unix_s':time.time(),'freshness':'current_project_read'},
             'setup_media':card.get('setup_media',[]),'native_recording_id':state.get('native_episode_id'),
@@ -99,10 +105,15 @@ def availability(config):
     return ready
 
 
-def observation_fields(required_phase, task_kind):
+def observation_fields(required_phase, task_kind, family=None):
     if required_phase=='relocation_closed':
         return [{'name':'observed_change','choices':['confirmed','different','unknown'],'meaning':'Observed carrier movement'},
                 {'name':'assistance','choices':['human_relocation','attended_native_motion','none','unknown']}]
     assistance = ['attended_native_motion','manual_scene_assistance','unknown'] if task_kind=='component_pilot' else ['attended_native_motion','human_hand_assistance','none','unknown']
-    return [{'name':'outcome','choices':['placement_succeeded','placement_failed','unknown'],
-             'meaning':'Observed containment after release and withdrawal'}, {'name':'assistance','choices':assistance}]
+    fields = [{'name':'outcome','argument':'outcome' if task_kind=='component_pilot' else 'placement_outcome',
+               'choices':['placement_succeeded','placement_failed','unknown'],
+               'meaning':'Observed containment after release and withdrawal'},
+              {'name':'assistance','choices':assistance,'argument_values':{} if task_kind=='component_pilot' else {'unknown':None}}]
+    if family=='F3' and required_phase=='placement_closed':
+        fields.append({'name':'observed_change','choices':['confirmed','different','unknown'],'meaning':'Observed cube removal'})
+    return fields

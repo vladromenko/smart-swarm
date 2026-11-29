@@ -28,6 +28,8 @@ def test_component_snapshots_cover_prepare_record_save_observe_review_retained(t
     for _ in range(3):
         value = facade.snapshot(task)
         assert value['state']=='prepared' and value['project_state']['operator']['task_kind']=='component_pilot'
+        operator = value['project_state']['operator']
+        assert operator['current_phase'] in operator['ordered_phases']
     atomic(tmp_path/'lab'/f'{task}-native-start.json',{'acknowledgement':{}})
     assert facade.snapshot(task)['state']=='record'
     atomic(tmp_path/'lab'/f'{task}-native-finish.json',{'native_episode_id':'native-1'})
@@ -54,6 +56,8 @@ def test_replacement_preserves_raw_source_group_split_and_is_idempotent(tmp_path
     assert first['parent_attempt_id']==before['task_id'] and card['split']=='development'
     assert card['source_group_id']==pilot_cards(config)[0]['source_group_id']
     assert sha(pilot_path(config,'component-pilot-1'))==digest
+    from smart_swarm.lab_progress import next_task
+    assert next_task(config,pilot_cards(config))['task_id']==first['attempt_id']
     counts = progress(config,'component_pilot')
     assert counts['attempts']==1 and counts['saved_raw']==1 and counts['admitted_story']==0
     assert counts['source_groups']['outstanding_replacements']==0
@@ -72,6 +76,9 @@ def test_relocation_has_mobile_authority_with_studio_idle():
     authority = phase_authority('development','relocation')
     assert authority['recorder']=='explorer' and authority['control_target'] is None
     assert authority['permits_observation_with_studio_idle'] and not authority['requires_writer_recording']
+    from smart_swarm.lab_operator import observation_fields
+    assert 'observed_change' in {r['name'] for r in observation_fields('placement_closed','development','F3')}
+    assert 'observed_change' not in {r['name'] for r in observation_fields('insertion_closed','development','F3')}
 
 
 def test_geometry_capture_change_invalidates_prior_qualification(tmp_path,monkeypatch):

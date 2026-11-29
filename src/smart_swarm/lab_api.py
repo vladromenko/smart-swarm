@@ -32,7 +32,7 @@ class HomebrainProject:
         operator = workflow(self.domain.config,target,self.domain.present_card(target),raw['step'],raw['allowed_actions'],raw)
         number = self.domain.store.revision(target, raw['revision'])
         return {'contract_version':VERSION, 'session_id':raw['session_id'], 'project_id':raw['project_id'],
-                'task_id':target, 'robot_id':operator['phase_authority']['control_target'] or 'tank', 'domain':'physical', 'revision':number, 'state':raw['step'],
+                'task_id':target, 'robot_id':operator['phase_authority']['subject_robot'], 'domain':'physical', 'revision':number, 'state':raw['step'],
                 'instruction':raw['instruction'], 'permitted_actions':raw['allowed_actions'],
                 'native_ids':{key:value for key,value in raw['native_ids'].items() if value is not None},
                 'readiness':raw['readiness'], 'recording':{}, 'receipts':raw['receipts'],
@@ -125,7 +125,8 @@ class HomebrainProject:
 def wire_card(raw):
     return {'contract_version':VERSION,'project_id':raw['project_id'],'task_id':raw['task_id'],'title':raw['title'],
             'protocol_revision':raw['protocol_revision'],'plan_revision':raw['plan_revision'],
-            'robot_id':'so101','domain':'physical','dataset_intent':raw['dataset_intent'],
+            'robot_id':raw.get('operator',{}).get('phase_authority',{}).get('subject_robot','so101'),
+            'domain':'physical','dataset_intent':raw['dataset_intent'],
             'camera_roles':raw['ordered_cameras'],'setup':raw['setup'],'setup_media':raw['setup_media'],
             'control_profile':raw['native_control_profile'],'source_group':raw['source_group_id'],'split':raw['split'],
             'phases':[{'id':raw['step'],'instruction':raw['instruction'],

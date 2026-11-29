@@ -83,8 +83,12 @@ def progress(config, scope='all'):
 
 def next_task(config, cards):
     by_task = {row.get('task_id',row.get('card',{}).get('story_id')):row for row in states(config)}
-    ordered = sorted(cards,key=lambda card:0 if by_task.get(card.get('task_id',card.get('story_id')),{}).get('status')
-                     not in (None,'complete','incomplete','rejected') else 1)
+    def priority(card):
+        state = by_task.get(card.get('task_id',card.get('story_id')))
+        if state and state['status'] not in ('complete','incomplete','rejected'):
+            return 0
+        return 1 if not state and card.get('parent_attempt_id') else 2 if not state else 3
+    ordered = sorted(cards,key=priority)
     for card in ordered:
         identifier = card.get('task_id',card.get('story_id'))
         state = by_task.get(identifier)
