@@ -106,4 +106,5 @@ class ActionStore:
     def interrupted(self, statuses=('pending',)):
         with self.connection() as db:
             rows = db.execute('SELECT id,request,result FROM actions').fetchall()
-        return [(key, json.loads(request)) for key, request, raw in rows if json.loads(raw)['status'] in statuses]
+        return [(key, json.loads(request)) for key, request, raw in rows if json.loads(raw)['status'] in statuses
+                and not (json.loads(raw).get('native_acknowledgement') or {}).get('reconciled')]

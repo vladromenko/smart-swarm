@@ -26,6 +26,12 @@ class HomebrainProject:
                  for card in page['tasks']]
         return {'tasks':[wire_card(card) for card in cards], 'total':page['total']}
 
+    def task_card(self, target):
+        from .lab_operator import workflow
+        card = self.domain.present_card(target)
+        operator = workflow(self.domain.config,target,card,card['step'],card['allowed_actions'])
+        return wire_card({**card,'operator':operator})
+
     def snapshot(self, target='station-setup'):
         raw = self.domain.snapshot(target)
         from .lab_operator import workflow
@@ -36,7 +42,7 @@ class HomebrainProject:
                 'instruction':raw['instruction'], 'permitted_actions':raw['allowed_actions'],
                 'native_ids':{key:value for key,value in raw['native_ids'].items() if value is not None},
                 'readiness':raw['readiness'], 'recording':{}, 'receipts':raw['receipts'],
-                'pending_work':[{'operation_id':identifier,'action':req['action']} for identifier,req in raw['pending_work']],
+                'pending_work':[{'operation_id':identifier,'action':req['action'],'status':self.domain.store.operation(identifier)['status']} for identifier,req in raw['pending_work']],
                 'blockers':raw['blockers'], 'recovery':None, 'project_state':{'task_revision_sha256':raw['revision'],
                  'operator':operator,'required_phase':operator['required_phase']}}
 
@@ -75,7 +81,7 @@ class HomebrainProject:
                     'operation':lambda:self.operation(params['identifier']),
                     'events':lambda:self.events(**params),
                     'reconcile':lambda:self.reconcile_operation(params['identifier']),
-                    'inspect':lambda:self.inspect(**params),
+                    'inspect':lambda:self.inspect(**params),'task_card':lambda:self.task_card(params['target']),
                     'job_status':lambda:self.job_control('status',params['identifier']),
                     'job_cancel':lambda:self.job_control('cancel',params['identifier'])}
         if name not in handlers:

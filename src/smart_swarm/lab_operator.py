@@ -19,7 +19,7 @@ LABELS = {'start':'Prepare attempt','start_recording':'Start recording','finish_
 def phase_authority(task_kind, step):
     mobile = step in ('mobile_lead_in','relocation','settled_capture')
     recorder = 'explorer' if mobile else 'studio'
-    controls = step in ('setup','prepare','prepared','record','placement','placement_recording','attended_setup')
+    controls = step in ('prepared','record','placement','placement_recording','attended_setup')
     return {'recorder':recorder,'event_time':('native saved frame timestamps; annotation does not infer an event'
             if task_kind=='component_pilot' else 'native Homebrain monotonic boundary at observation'),
             'annotation_time':'separate operator submission timestamp', 'control_target':'so101' if controls else None,
@@ -33,16 +33,18 @@ def workflow(config, task, card, step, actions, context=None):
     task_kind = kind(card)
     state = session_state(config,task) or {}
     authority = phase_authority(task_kind,step)
+    if card.get('control_preparation_allowed') is False:
+        authority['control_target'] = None
     phase = {'placement_recording':'placement','preparing':'mobile_lead_in','complete':'review',
              'incomplete':'retained','rejected':'retained','attended_setup':'setup'}.get(step,step)
-    recommended = next((name for name in actions if name not in ('readiness','close_incomplete','stop_recording')), None)
+    recommended = card.get('recommended_action') or next((name for name in actions if name not in ('readiness','close_incomplete','stop_recording')),None)
     required_phase = None
     if task_kind in ('development','study','paired_control') and state.get('markers') is not None and state.get('card'):
         from .physical_story_source import story_phases
         ordered = story_phases(state)
         required_phase = next((value for value in ordered if value not in state['markers']),None)
     return {'version':VERSION,'task_kind':task_kind,'task_id':task,'allocation_id':allocation_id(config,task),
-            'attempt_id':task if state else None,'parent_attempt_id':card.get('parent_attempt_id'),
+            'attempt_id':task if state else None,'parent_attempt_id':card.get('parent_attempt_id'),'attempt_number':card.get('attempt_number',1),
             'ordered_phases':list(PHASES if task_kind in ('station','component_pilot') else STORY_PHASES),
             'current_phase':phase,'journal_state':step,'recommended_action':recommendation(recommended,context or {}),
             'phase_authority':authority,'required_phase':required_phase,
@@ -50,6 +52,7 @@ def workflow(config, task, card, step, actions, context=None):
             'observation_fields':observation_fields(required_phase,task_kind,card.get('family')),
             'instructions':{key:card[key] for key in ('placement','relocation','withheld','reset') if key in card},
             'source':{'authority':'Smart Swarm project journal','observed_unix_s':time.time(),'freshness':'current_project_read'},
+            'review':state.get('review'),'observed_outcome':state.get('outcome_observation'),
             'setup_media':card.get('setup_media',[]),'native_recording_id':state.get('native_episode_id'),
             'capture_state':{'studio':state.get('raw_save',state.get('staged_studio_recording')),
                              'explorer_capture_id':state.get('fleet_capture_id')},
@@ -74,7 +77,9 @@ def following(config, card):
     from .lab_progress import next_task
     from .lab_cards import all_cards
     from .lab_pilot import pilot_cards
-    cards = pilot_cards(config) if kind(card)=='component_pilot' else all_cards(config)
+    if kind(card)=='station' and not card.get('component_ready_to_prepare'):
+        return {'task_id':None,'reason':'Complete the attended SO101 check before preparing the pilot'}
+    cards = pilot_cards(config) if kind(card) in ('component_pilot','station') else all_cards(config)
     return next_task(config,cards)
 
 

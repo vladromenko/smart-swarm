@@ -63,7 +63,10 @@ def attended_begin(config):
     root = config['data_root'] / 'lab'
     root.mkdir(parents=True, exist_ok=True)
     path = root / 'attended-window.json'
-    value = {'before': idle_hardware_snapshot(native_status(config)), 'started_monotonic_ns': time.monotonic_ns(),
+    views = root/'station-views.json'
+    if not views.exists():
+        raise ValueError('Capture current station views before opening the attended check')
+    value = {'station_views_sha256':sha(views),'before': idle_hardware_snapshot(native_status(config)), 'started_monotonic_ns': time.monotonic_ns(),
              'homebrain_boot_id': homebrain_boot()}
     atomic(path, value)
     return {'receipt': str(path), 'sha256': sha(path)}
@@ -78,6 +81,9 @@ def attended_finish(config, observations):
     before = load(config['data_root'] / 'lab/attended-window.json')
     if before['homebrain_boot_id'] != homebrain_boot():
         raise ValueError('The attended check crossed a Homebrain reboot')
+    views = config['data_root']/'lab/station-views.json'
+    if not views.exists() or before.get('station_views_sha256')!=sha(views):
+        raise ValueError('Station framing changed during the attended check. Capture and begin a new check')
     after, finished = idle_hardware_snapshot(native_status(config)), time.monotonic_ns()
     verify_window(before['before'], after, before['started_monotonic_ns'], finished)
     path = receipt_path(config)

@@ -72,7 +72,8 @@ def revision(config, task):
         path = config['data_root'] / 'physical-stories' / task / 'trial.json'
     value = path.read_bytes() if path.exists() else json_bytes({'task': task, 'state': 'unstarted'})
     paths = [config['data_root']/'lab'/f'{task}-{suffix}.json' for suffix in ('native-start','native-finish')]
-    paths += [config['data_root']/'lab'/name for name in ('replacement-attempts.json','station-profile.json','station-views.json')]
+    paths += [config['data_root']/'lab'/name for name in ('replacement-attempts.json','station-profile.json','station-views.json','attended-window.json')]
+    paths.append(config['data_root']/'so101-pilot/attended-preflight.json')
     return sha256(value + b''.join(p.read_bytes() for p in paths if p.exists())).hexdigest()
 
 
@@ -80,7 +81,8 @@ def task_list(config, group='development', offset=0, limit=24):
     if not 0 <= offset or not 1 <= limit <= 50:
         raise ValueError('Task pagination requires offset >= 0 and limit 1..50')
     if group == 'station_setup':
-        return {'tasks': [station_card()], 'total': 1}
+        from .lab_setup import present
+        return {'tasks':[present(config,station_card())],'total':1}
     if group == 'component_pilot':
         from .lab_pilot import pilot_cards, present
         cards = pilot_cards(config)

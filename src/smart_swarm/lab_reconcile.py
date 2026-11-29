@@ -43,3 +43,34 @@ def evidence(config, request):
     if action == 'close_incomplete' and state['status']=='incomplete':
         return {'reason':state['reason']}
     return None
+
+
+def retain_uncertain_component(config, request):
+    """Retain an unasserted recorder effect only after authoritative native idle readback."""
+    task = request['target_id']
+    if not task.startswith('component-pilot-') or request['action'] not in ('start_recording','finish_recording','stop_recording'):
+        return None
+    from .studio import native_status
+    from .lab_pilot import pilot_path
+    from .lab_pilot_save import refresh
+    from .episode import atomic
+    native = native_status(config)
+    flags = ('recording_active','teleoperation_active','policy_active','native_arm_hardware_open','native_stop_check_required')
+    if any(native.get(key) is not False for key in flags):
+        return None
+    path = pilot_path(config,task)
+    if not path.exists():
+        return None
+    try:
+        refresh(config,task)
+    except ValueError:
+        return None
+    state = load(path)
+    if state['status']=='complete':
+        return None
+    state.update(status='incomplete',observed_outcome='unknown',
+        reason='Native operation outcome was unknown. Native controls are now idle; original effect remains unasserted.',
+        uncertain_operation={'action':request['action'],'original_effect':'not_asserted','native_idle':True})
+    atomic(path,state)
+    return {'reconciled':True,'native_idle':True,'original_effect':'not_asserted','retained_attempt':task,
+            'raw_save':state.get('raw_save')}

@@ -33,7 +33,7 @@ def capture(config):
     framing = capture_framing(config)
     path = config['data_root'] / 'lab/station-views.json'
     path.parent.mkdir(parents=True, exist_ok=True)
-    record = {'homebrain_boot_id':homebrain_boot(),'studio':framing,'mobile':native_team_status(config),
+    record = {'homebrain_boot_id':homebrain_boot(),'studio':framing,'mobile':optional_mobile(config),
               'meaning':'Operator qualification views only. Excluded from learned runtime and research admission.'}
     atomic(path, record)
     return {'receipt':str(path),'sha256':sha(path),'views':record}
@@ -46,3 +46,11 @@ def current(config):
     record = load(profile)
     return bool(record.get('distributed_verified') and record.get('homebrain_boot_id')==homebrain_boot()
                 and record.get('geometry_revision')==sha(views))
+
+
+def optional_mobile(config):
+    from .contract import ProtocolError
+    try:
+        return native_team_status(config)
+    except (OSError,ValueError,ProtocolError) as error:
+        return {'available':False,'reason':str(error),'distributed_verified':False}

@@ -57,7 +57,8 @@ class ProjectFacade:
 
     def present_card(self, target):
         if target == 'station-setup':
-            return station_card()
+            from .lab_setup import present
+            return present(self.config,station_card())
         if target.startswith('component-pilot-'):
             from .lab_pilot import pilot_cards, present
             card, = [row for row in pilot_cards(self.config) if row['task_id'] == target]
@@ -139,15 +140,18 @@ class ProjectFacade:
         return handlers[method]()
 
     def reconcile_operation(self, identifier):
-        from .lab_reconcile import evidence
+        from .lab_reconcile import evidence, retain_uncertain_component
         saved = self.store.operation(identifier)
         if saved['status'] != 'unknown':
             return saved
         request, = [row for key, row in self.store.interrupted(('unknown',)) if key==identifier]
         proof = evidence(self.config, request)
         if proof is None:
+            proof = retain_uncertain_component(self.config,request)
+        if proof is None:
             return saved
-        result = {**saved, 'status':'accepted', 'reason':None, 'native_acknowledgement':proof,
+        result = {**saved,'status':'unknown' if proof.get('original_effect')=='not_asserted' else 'accepted',
+                  'reason':saved.get('reason') if proof.get('original_effect')=='not_asserted' else None,'native_acknowledgement':proof,
                   'resulting_revision':revision(self.config, request['target_id'])}
         return self.store.complete(identifier, result)
 
