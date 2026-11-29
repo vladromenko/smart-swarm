@@ -60,18 +60,26 @@ def policy_for(model, stats, *, technical=False, weights=None, backbone=None):
                        n_heads=4, dim_feedforward=64 if technical else 512, n_encoder_layers=1 if technical else 2,
                        n_decoder_layers=1, n_vae_encoder_layers=1, pretrained_backbone_weights=None)
     if model == 'smolvla':
-        from lerobot.configs import PreTrainedConfig
-        if weights is None or backbone is None or not (Path(backbone)/'tokenizer.json').is_file():
-            raise ValueError('SmolVLA requires the verified local initialization and tokenizer')
-        config = PreTrainedConfig.from_pretrained(str(weights))
-        config.input_features, config.output_features, config.device = inputs, outputs, 'cpu'
-        config.vlm_model_name = str(backbone)
+        config = smolvla_configuration(inputs,outputs,technical,weights,backbone)
     elif model != 'act':
         raise ValueError('Unsupported native motor model')
     policy_type = get_policy_class(model)
     policy = policy_type.from_pretrained(str(weights), config=config) if weights else policy_type(config)
     pre, post = make_pre_post_processors(config, dataset_stats=stats)
     return policy.float(), pre, post
+
+
+def smolvla_configuration(inputs, outputs, technical, weights, backbone):
+    from lerobot.configs import PreTrainedConfig
+    if weights is None or backbone is None or not (Path(backbone)/'tokenizer.json').is_file():
+        raise ValueError('SmolVLA requires the verified local initialization and tokenizer')
+    config = PreTrainedConfig.from_pretrained(str(weights))
+    config.input_features, config.output_features, config.device = inputs, outputs, 'cpu'
+    config.vlm_model_name = str(backbone)
+    if technical:
+        config.chunk_size, config.n_action_steps = 3, 1
+        config.num_steps, config.resize_imgs_with_padding = 2, (256,256)
+    return config
 
 
 def native_train(corpus, output, *, model='act', technical=False, updates=1, wall_seconds=90,
