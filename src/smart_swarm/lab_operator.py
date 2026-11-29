@@ -23,7 +23,8 @@ def phase_authority(task_kind, step):
     return {'recorder':recorder,'event_time':('native saved frame timestamps; annotation does not infer an event'
             if task_kind=='component_pilot' else 'native Homebrain monotonic boundary at observation'),
             'annotation_time':'separate operator submission timestamp', 'control_target':'so101' if controls else None,
-            'subject_robot':'tank' if mobile else 'rosmaster' if step in ('pending_reveal','review','complete') else 'so101',
+            'subject_robot':('so101' if task_kind in ('component_pilot','station') else
+                             'tank' if mobile else 'rosmaster' if step in ('pending_reveal','review','complete') else 'so101'),
             'requires_writer_recording':step in ('placement','record','placement_recording'),
             'permits_observation_with_studio_idle':mobile}
 

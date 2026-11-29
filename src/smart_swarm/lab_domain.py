@@ -38,7 +38,8 @@ def phase(config, task):
         return 'setup', ['start'], 'Prepare the scene and confirm readiness before recording.'
     status, markers = state['status'], state['markers']
     if status in ('complete', 'incomplete', 'rejected'):
-        actions = ['review'] if status=='complete' else ['review','replace_attempt']
+        consumed = state.get('card',{}).get('split')=='test' and state.get('decision')
+        actions = ['review'] if status=='complete' or consumed else ['review','replace_attempt']
         return status, actions, 'Evidence is retained. Review the observed result before resetting or replacing technical failure.'
     if status == 'pending_reveal':
         return status, ['reveal', 'close_incomplete'], 'Keep the relation fixed. Reveal the outcome only in the evaluator view.'

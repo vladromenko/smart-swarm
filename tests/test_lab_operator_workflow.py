@@ -165,3 +165,19 @@ def test_story_save_without_marker_counts_raw_and_preserves_source_bytes(tmp_pat
     assert saving.refresh(config,'story-fixture',path=trial)['status']=='saved'
     assert progress(config,'development')['saved_raw']==1
     assert load(trial)['markers']=={} and sha(source/'frames.jsonl')==before
+
+
+def test_consumed_held_out_decision_is_not_offered_an_outcome_retry(tmp_path):
+    from smart_swarm.study_collection import prepare_study
+    from smart_swarm.lab_domain import phase
+    config = {'data_root':tmp_path}
+    card = next(c for c in prepare_study(config)['cards'] if c['split']=='test')
+    trial = tmp_path/'physical-stories'/card['story_id']/'trial.json'
+    trial.parent.mkdir(parents=True)
+    atomic(trial,{'card':card,'status':'incomplete','markers':{},'decision':{'sealed':True},'reason':'Reveal unavailable'})
+    assert 'replace_attempt' not in phase(config,card['story_id'])[1]
+    with pytest.raises(ValueError,match='consumed held-out'):
+        replace(config,card['story_id'],{'reason_code':'technical_invalidity'})
+    counts = progress(config,'study')
+    assert counts['source_groups']['consumed_test_deficits']==1
+    assert counts['source_groups']['outstanding_replacements']==0

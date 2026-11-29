@@ -63,8 +63,14 @@ def tally(rows, scope, replacements):
             'incomplete':sum(row['status'] in ('incomplete','rejected') for row in rows),
             'denominators':{'allocation_targets':TARGETS.get(scope)},
             'source_groups':{'attempted':len({row.get('card',{}).get('source_group_id',row.get('allocation_id')) for row in rows}),
+                             'consumed_test_deficits':sum(row['status'] in ('incomplete','rejected') and consumed_test(row) for row in rows),
                              'outstanding_replacements':sum(row['status'] in ('incomplete','rejected')
+                                and not consumed_test(row)
                                 and row.get('task_id',row.get('card',{}).get('story_id')) not in replacements for row in rows)}}
+
+
+def consumed_test(row):
+    return bool(row.get('card',{}).get('split')=='test' and row.get('decision'))
 
 
 def progress(config, scope='all'):

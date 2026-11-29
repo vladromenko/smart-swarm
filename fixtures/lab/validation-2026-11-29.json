@@ -2,9 +2,9 @@
   "scope": "technical acceptance only; no physical acquisition or learned manipulation qualification",
   "implementation_commit": "0b0308821841f38a49823c62d051acacb70ef9f8",
   "tests": {
-    "simulation_runtime": 89,
+    "simulation_runtime": 90,
     "installed_native_runtime": 4,
-    "total_focused": 93
+    "total_focused": 94
   },
   "common_gateway": {
     "component_states": 7,
