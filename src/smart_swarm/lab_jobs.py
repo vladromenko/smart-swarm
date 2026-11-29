@@ -57,10 +57,9 @@ def submit_motor(config, args):
     corpus = Path(record['manifest'])
     if args['corpus_sha256'] != sha(corpus):
         raise ValueError('The native corpus changed after job review')
-    output = config['data_root'] / 'training-runs' / ('native-motor-' + uuid4().hex[:12])
-    if args.get('resume_run_id'):
-        from .lab_job_control import directory
-        output = directory(config,args['resume_run_id'])
+    from .lab_job_control import output_root,directory
+    output = directory(config,args['resume_run_id']) if args.get('resume_run_id') else output_root(config)/('native-motor-'+uuid4().hex[:12])
+    if not output.name.startswith('native-motor-'):raise ValueError('Resume requires an owned native motor run')
     command = motor_command(config,chosen,corpus,output,bool(args.get('resume_run_id')))
     subprocess.run(command, check=True, timeout=chosen['wall_seconds_cap']+30)
     return {'run_receipt':str(output/'run.json'), 'status':load(output/'run.json')['status']}
@@ -78,11 +77,9 @@ def submit_evidence(config, args):
     manifest = Path(corpus['manifest'])
     if args['corpus_sha256']!=sha(manifest):
         raise ValueError('The admitted evidence corpus changed after review')
-    output = config['data_root']/'training-runs'/('visual-evidence-'+uuid4().hex[:12])
-    if args.get('resume_run_id'):
-        from .lab_job_control import directory
-        output=directory(config,args['resume_run_id'])
-        if not output.name.startswith('visual-evidence-'):raise ValueError('Resume requires an owned visual evidence run')
+    from .lab_job_control import output_root,directory
+    output=directory(config,args['resume_run_id']) if args.get('resume_run_id') else output_root(config)/('visual-evidence-'+uuid4().hex[:12])
+    if not output.name.startswith('visual-evidence-'):raise ValueError('Resume requires an owned visual evidence run')
     runtime = runtime_for(config)
     weights = Path(config.get('evidence_encoder') or load(ROOT/'configs/evidence-pilot.json')['frozen_weights'])
     if not weights.is_file():

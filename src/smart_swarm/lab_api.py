@@ -62,6 +62,9 @@ class HomebrainProject:
         digest = self.domain.store.revision_digest(task, request['expected_revision'])
         raw = {key:request[key] for key in ('project_id','action','idempotency_key')}
         raw.update(session_id=task,target_id=task,expected_revision=digest,arguments=request.get('arguments',{}))
+        if raw['action']=='submit_job' and raw['arguments'].get('resume_run_id') and self.domain.store.existing(raw) is None:
+            from .lab_job_control import require_resume
+            require_resume(self.domain.config,raw['arguments'])
         return self.result(self.domain.action(raw), task)
 
     def result(self, raw, task='station-setup'):
@@ -82,11 +85,16 @@ class HomebrainProject:
                     'events':lambda:self.events(**params),
                     'reconcile':lambda:self.reconcile_operation(params['identifier']),
                     'inspect':lambda:self.inspect(**params),'task_card':lambda:self.task_card(params['target']),
+                    'job_runs':self.owned_jobs,
                     'job_status':lambda:self.job_control('status',params['identifier']),
                     'job_cancel':lambda:self.job_control('cancel',params['identifier'])}
         if name not in handlers:
             raise ValueError('Unknown project facade method')
         return handlers[name]()
+
+    def owned_jobs(self):
+        from .lab_job_control import list_runs
+        return list_runs(self.domain.config)
 
     def job_control(self, action, identifier):
         from . import lab_job_control
