@@ -6,15 +6,34 @@ from .studio import native_binding, native_request, native_episode_snapshot, req
 from .lab_pilot import pilot_path
 
 
+def started_session(config, task, dataset):
+    """A shared dataset cannot identify which attempt issued the native Start."""
+    path = config['data_root']/'lab'/f'{task}-native-start.json'
+    if not path.is_file():
+        return None
+    receipt = load(path)
+    acknowledgement = receipt.get('acknowledgement') or {}
+    if receipt.get('dataset_id')!=dataset or acknowledgement.get('dataset_id',dataset)!=dataset:
+        raise ValueError('Native Start receipt belongs to another pilot dataset')
+    session = acknowledgement.get('session_id')
+    if not isinstance(session,str) or not session:
+        raise ValueError('Native Start receipt has no authoritative session identity')
+    return session
+
+
 def refresh(config, task, *, path=None):
     path = path or pilot_path(config,task)
     state = load(path)
     dataset = state['studio_dataset_id']
+    session = started_session(config,task,dataset)
+    if session is None:
+        return {'status':'pending','reason':'Waiting for the exact native Start session receipt'}
     records = native_request(config,f'/api/episodes/{dataset}?include_frames=false')
     finish = config['data_root']/'lab'/f'{task}-native-finish.json'
     expected = load(finish).get('native_episode_id') if finish.exists() else state.get('native_episode_id')
     candidates = [row for row in records if row['id'] not in state['preexisting_native_episode_ids']
                   and row['storage']=='episodes' and row['metadata'].get('status')=='complete'
+                  and row['metadata'].get('dataset_id')==dataset and row['metadata'].get('session_id')==session
                   and (expected is None or row['id']==expected)]
     if not candidates:
         return {'status':'pending','reason':'Native writer has no completed save for this attempt'}
@@ -25,7 +44,7 @@ def refresh(config, task, *, path=None):
     identity = native_episode_snapshot(directory/'episode.json',expected_metadata=row['metadata'])
     if state.get('raw_save') and state['raw_save']['recording']!=identity:
         raise ValueError('The already bound native pilot save changed')
-    state.update(native_episode_id=row['id'],raw_save={'recording':identity,'dataset_id':dataset,
+    state.update(native_episode_id=row['id'],raw_save={'recording':identity,'dataset_id':dataset,'native_session_id':session,
                  'episode_manifest':str(directory/'episode.json'),'saved_event_ns':row['metadata'].get('last_timestamp_ns'),
                  'reconciled_unix_s':time.time()})
     atomic(path,state)

@@ -151,7 +151,8 @@ def test_story_save_without_marker_counts_raw_and_preserves_source_bytes(tmp_pat
     source = config['studio_project']/'data/fixture-dataset/episodes/native-1'
     source.mkdir(parents=True)
     (source/'frames.jsonl').write_text('{"technical_fixture":true}\n')
-    metadata = {'status':'complete','frames':1,'last_timestamp_ns':123}
+    metadata = {'status':'complete','frames':1,'last_timestamp_ns':123,
+                'dataset_id':'fixture-dataset','session_id':'session-current'}
     atomic(source/'episode.json',metadata)
     state = {'card':{'story_id':'story-fixture','source_group_id':'g','split':'development'},'markers':{},
              'studio_dataset_id':'fixture-dataset','preexisting_native_episode_ids':[],'status':'incomplete'}
@@ -159,6 +160,8 @@ def test_story_save_without_marker_counts_raw_and_preserves_source_bytes(tmp_pat
     trial.parent.mkdir(parents=True)
     atomic(trial,state)
     (tmp_path/'lab').mkdir()
+    atomic(tmp_path/'lab/story-fixture-native-start.json',{'dataset_id':'fixture-dataset',
+          'acknowledgement':{'session_id':'session-current'}})
     atomic(tmp_path/'lab/story-fixture-native-finish.json',{'native_episode_id':'native-1'})
     monkeypatch.setattr(saving,'native_request',lambda *_:[{'id':'native-1','storage':'episodes','metadata':metadata}])
     before = sha(source/'frames.jsonl')
