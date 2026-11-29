@@ -24,8 +24,15 @@ def offline(*, device="cpu"):
     return env
 
 
+def configuration(platform_config=None):
+    if platform_config is None:
+        from .cli import settings
+        platform_config=settings()
+    return load(Path(platform_config.get('training_config',ROOT/'configs/training.json')))
+
+
 def export_motor(source, output, *, clocked=False):
-    config = load(ROOT / "configs/training.json")
+    config = configuration()
     argv = [config["runtime"], str(ROOT / "scripts/export_lerobot.py"),
             "--source", str(source.resolve()), "--output", str(output.resolve())]
     if clocked:
@@ -86,7 +93,7 @@ def smol_args(config, *, pilot):
 
 
 def train(recipe, dataset, location, platform_config, *, device="cpu"):
-    config = load(ROOT / "configs/training.json")
+    config = configuration(platform_config)
     if recipe not in config["profiles"]:
         raise ValueError(f"Unknown training recipe: {recipe}")
     if config["profiles"][recipe]["type"] == "smolvla":

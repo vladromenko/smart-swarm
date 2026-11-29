@@ -31,9 +31,12 @@ def confirm(config, arguments):
 
 def capture(config):
     framing = capture_framing(config)
+    from pathlib import Path
+    from .lab_station_views import capture as capture_mobile
+    setup_views=capture_mobile(config,Path(framing['receipt']).parent) if framing.get('receipt') else {'views':[], 'missing_views':{'station':'No native framing export is bound'}}
     path = config['data_root'] / 'lab/station-views.json'
     path.parent.mkdir(parents=True, exist_ok=True)
-    record = {'homebrain_boot_id':homebrain_boot(),'studio':framing,'mobile':optional_mobile(config),
+    record = {'homebrain_boot_id':homebrain_boot(),'studio':framing,'mobile':optional_mobile(config),'setup_views':setup_views,
               'meaning':'Operator qualification views only. Excluded from learned runtime and research admission.'}
     atomic(path, record)
     return {'receipt':str(path),'sha256':sha(path),'views':record}
