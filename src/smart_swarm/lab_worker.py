@@ -1,5 +1,6 @@
 """Run one explicit project operation with stdout isolated from JSON transport."""
 from pathlib import Path
+from json import JSONDecodeError
 import sys
 from .episode import atomic, load
 from .lab_actions import execute, StillPending
@@ -15,7 +16,7 @@ def main():
     try:
         response = {'status': 'accepted', 'value': execute(config, payload['request'])}
     except Exception as error:
-        response = {'status': 'unknown' if isinstance(error, (OSError, TimeoutError, SubprocessError, StillPending)) else 'rejected',
+        response = {'status': 'unknown' if isinstance(error, (OSError, TimeoutError, SubprocessError, StillPending, JSONDecodeError)) else 'rejected',
                     'reason': f'{type(error).__name__}. {error}'}
     atomic(Path(sys.argv[2]), response)
 

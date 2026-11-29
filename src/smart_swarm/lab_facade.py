@@ -120,7 +120,7 @@ class ProjectFacade:
             result = {'status': 'accepted', 'reason': None, 'native_acknowledgement': value,
                       'receipts': [str(self.root / f'{identifier}.json')]}
         except Exception as error:
-            state = 'unknown' if isinstance(error, (TimeoutError, OSError, lab_actions.StillPending)) else 'rejected'
+            state = 'unknown' if isinstance(error, (TimeoutError, OSError, lab_actions.StillPending, json.JSONDecodeError)) else 'rejected'
             result = {'status': state, 'reason': {'code': type(error).__name__, 'message': str(error)},
                       'native_acknowledgement': None, 'receipts': []}
         result.update(operation_id=identifier, resulting_revision=revision(self.config, request['target_id']))

@@ -181,3 +181,16 @@ def test_consumed_held_out_decision_is_not_offered_an_outcome_retry(tmp_path):
     counts = progress(config,'study')
     assert counts['source_groups']['consumed_test_deficits']==1
     assert counts['source_groups']['outstanding_replacements']==0
+
+
+def test_unreadable_native_ack_is_unknown_before_any_retry(tmp_path,monkeypatch):
+    import json
+    from smart_swarm import lab_worker
+    payload,result = tmp_path/'request.json',tmp_path/'result.json'
+    atomic(payload,{'config':{'data_root':str(tmp_path)},'request':{'action':'start_recording'}})
+    def uncertain(*_):
+        raise json.JSONDecodeError('Native response lost','',0)
+    monkeypatch.setattr(lab_worker,'execute',uncertain)
+    monkeypatch.setattr(lab_worker.sys,'argv',['worker',str(payload),str(result)])
+    lab_worker.main()
+    assert load(result)['status']=='unknown'
