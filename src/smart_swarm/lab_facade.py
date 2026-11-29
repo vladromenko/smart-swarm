@@ -145,7 +145,8 @@ class ProjectFacade:
         if saved['status'] != 'unknown':
             return saved
         request, = [row for key, row in self.store.interrupted(('unknown',)) if key==identifier]
-        proof = evidence(self.config, request)
+        proof = ({'reconciled':True,'original_effect':'not_asserted','scope':'read-only readiness refresh'}
+                 if request['action']=='readiness' else evidence(self.config, request))
         if proof is None:
             proof = retain_uncertain_component(self.config,request)
         if proof is None:

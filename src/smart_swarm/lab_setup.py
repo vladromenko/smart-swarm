@@ -24,7 +24,9 @@ def present(config, card):
     if views.exists():
         actions = ['begin_attended_check','capture_station','readiness']
         instruction = 'Begin the attended check. This opens a verification window without enabling motion or recording.'
-    if views.exists() and window.exists() and load(window).get('station_views_sha256')==sha(views):
+    current_window = bool(views.exists() and window.exists() and load(window).get('station_views_sha256')==sha(views)
+                          and load(window).get('homebrain_boot_id')==homebrain_boot())
+    if current_window:
         actions = ['confirm_attended_check','begin_attended_check','capture_station','readiness']
         instruction = 'Enable native control explicitly. Check leader following and release visibility, then use STOP SO101. Confirm only after controls close.'
     ready = completed(config)
@@ -32,6 +34,5 @@ def present(config, card):
         actions = ['readiness','begin_attended_check','capture_station','confirm_station','freeze_study','submit_job']
         instruction = 'The attended check is recorded. Open the recommended SO101 pilot. Preparation rechecks native devices and calibration.'
     return {**card,'allowed_actions':actions,'instruction':instruction,'component_ready_to_prepare':ready,
-            'control_preparation_allowed':bool(not ready and views.exists() and window.exists() and
-                load(window).get('station_views_sha256')==sha(views)),
+            'control_preparation_allowed':bool(not ready and current_window),
             'recommended_action':actions[0]}

@@ -132,9 +132,8 @@ def auxiliary(config, request):
         from .lab_release import freeze
         return freeze(config)
     if action == 'readiness':
-        from .attended_so101 import pilot_readiness
-        from .physical_story_source import story_readiness
-        return {'component': pilot_readiness(config), 'distributed': story_readiness(config)}
+        from .lab_readiness import inspect
+        return inspect(config)
     if action == 'begin_attended_check':
         return attended_begin(config)
     if action == 'confirm_attended_check':
