@@ -20,3 +20,7 @@ explorer_project = "/path/to/explorer"
 explorer_python = "/path/to/explorer-venv/bin/python"
 # Optional mounted volume for closed native archives.
 # physical_archive_volume = "/path/to/secondary-archive-volume"
+# Native research job runtime and the verified frozen visual encoder.
+# training_runtime = "/path/to/installed-lerobot-venv/bin/python"
+# evidence_encoder = "/path/to/model-cache/resnet18-f37072fd.pth"
+# training_config = "/path/to/existing-private-training.json"

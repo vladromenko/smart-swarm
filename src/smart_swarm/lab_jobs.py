@@ -13,10 +13,13 @@ def recipes():
          'source':'hardware','camera_order':['wrist','top'],'updates_cap':2000,'wall_seconds_cap':7200,
          'minimum_source_groups':10,'compute_profile':'existing native CPU-only reservation',
          'entrypoint':['scripts/train_physical_motor.py','--model','smolvla'],'status':'requires_verified_initialization_and_data'},
-        {'id':'visual-evidence-adaptation-v1','purpose':'native visual evidence adaptation','model':'frozen event-only and event-plus-reveal references',
+        {'id':'visual-evidence-adaptation-v1','purpose':'native visual evidence adaptation','model':'causal GRU event-only and event-plus-reveal heads',
          'data':'reviewed role-scoped native histories, train/validation groups and masked unknown labels',
-         'compute_profile':'separate existing native CPU reservation','updates_cap':1500,'wall_seconds_cap':7200,
-         'status':'requires_first_native_evaluation_before_adaptation'},
+         'compute_profile':'separate existing native CPU reservation','updates_cap':120,'wall_seconds_cap':1800,
+         'entrypoint':['scripts/train_visual_evidence.py'],'status':'requires_admitted_native_train_validation'},
+        {'id':'native-act-reload-smoke-v1','purpose':'technical checkpoint/resume smoke; no competence claim','model':'ACT',
+         'updates_cap':4,'wall_seconds_cap':180,'entrypoint':['scripts/train_physical_motor.py','--technical'],
+         'status':'technical_replay_only'},
         {'id':'simulation-motor-evaluation-v1','purpose':'simulation closed-loop evaluation','model':'ACT or SmolVLA',
          'data':'matching simulator inputs and execution profile','compute_profile':'existing native compute/render admission',
          'entrypoint':['smart-swarm','evaluate','--protocol','motor-pilot'],'status':'requires_matching_source_and_checkpoint_profile'},
@@ -36,6 +39,8 @@ def motor_eligibility(record):
 
 
 def submit_motor(config, args):
+    if args['recipe_id']=='visual-evidence-adaptation-v1':
+        return submit_evidence(config,args)
     import subprocess
     import sys
     from uuid import uuid4
@@ -53,13 +58,60 @@ def submit_motor(config, args):
     if args['corpus_sha256'] != sha(corpus):
         raise ValueError('The native corpus changed after job review')
     output = config['data_root'] / 'training-runs' / ('native-motor-' + uuid4().hex[:12])
-    model = 'act' if chosen['model']=='ACT' else 'smolvla'
-    runtime = load(ROOT/'configs/training.json')['runtime']
-    command = [runtime, str(ROOT/'scripts/train_physical_motor.py'), '--model', model, '--corpus', str(corpus),
-               '--output', str(output), '--updates', str(chosen['updates_cap']), '--wall-seconds', str(chosen['wall_seconds_cap'])]
-    if model == 'smolvla':
-        weights = load(ROOT/'configs/training.json')['weights']['smolvla']
-        backbone = load(ROOT/'configs/training.json')['weights']['vision_language_backbone']
-        command += ['--weights', weights, '--backbone', backbone]
+    if args.get('resume_run_id'):
+        from .lab_job_control import directory
+        output = directory(config,args['resume_run_id'])
+    command = motor_command(config,chosen,corpus,output,bool(args.get('resume_run_id')))
     subprocess.run(command, check=True, timeout=chosen['wall_seconds_cap']+30)
     return {'run_receipt':str(output/'run.json'), 'status':load(output/'run.json')['status']}
+
+
+def submit_evidence(config, args):
+    import subprocess
+    from uuid import uuid4
+    from .episode import sha
+    from .physical_evidence_dataset import publish
+    from .evidence_adaptation_data import eligible
+    from .training import ROOT
+    corpus = publish(config)
+    eligible(corpus,False)
+    manifest = Path(corpus['manifest'])
+    if args['corpus_sha256']!=sha(manifest):
+        raise ValueError('The admitted evidence corpus changed after review')
+    output = config['data_root']/'training-runs'/('visual-evidence-'+uuid4().hex[:12])
+    runtime = runtime_for(config)
+    weights = Path(config.get('evidence_encoder') or load(ROOT/'configs/evidence-pilot.json')['frozen_weights'])
+    if not weights.is_file():
+        raise ValueError('Configure the verified local frozen evidence encoder before adaptation')
+    command = [runtime,str(ROOT/'scripts/train_visual_evidence.py'),'--corpus',str(manifest),'--weights',str(weights),
+               '--data',str(output.with_suffix('.data')),'--output',str(output),'--updates','120','--wall-seconds','1800']
+    subprocess.run(command,check=True,timeout=1830)
+    return {'run_receipt':str(output/'run.json'),'status':load(output/'run.json')['status']}
+
+
+def local_training(config):
+    from .training import ROOT
+    path = Path(config.get('training_config',ROOT/'configs/training.json'))
+    return load(path) if path.is_file() else {}
+
+
+def runtime_for(config):
+    runtime = config.get('training_runtime') or config.get('explorer_python') or local_training(config).get('runtime')
+    if not runtime or not Path(runtime).is_file():
+        raise ValueError('Configure the existing compatible LeRobot training_runtime explicitly')
+    return str(runtime)
+
+
+def motor_command(config, chosen, corpus, output, resume):
+    from .training import ROOT
+    model = 'act' if chosen['model']=='ACT' else 'smolvla'
+    command = [runtime_for(config),str(ROOT/'scripts/train_physical_motor.py'),'--model',model,'--corpus',str(corpus),
+        '--output',str(output),'--updates',str(chosen['updates_cap']),'--wall-seconds',str(chosen['wall_seconds_cap'])]
+    if resume:
+        command.append('--resume')
+    if model=='smolvla':
+        weights = local_training(config).get('weights',{})
+        if not all(weights.get(key) and Path(weights[key]).is_dir() for key in ('smolvla','vision_language_backbone')):
+            raise ValueError('Configure training_config with the verified local SmolVLA and backbone caches')
+        command += ['--weights',weights['smolvla'],'--backbone',weights['vision_language_backbone']]
+    return command

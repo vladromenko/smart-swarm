@@ -11,7 +11,7 @@ PROJECT = 'smart-swarm'
 
 
 def descriptor():
-    return {'api_version': API, 'project_id': PROJECT, 'version': '0.2.0',
+    return {'api_version': API, 'project_id': PROJECT, 'version': '0.3.0',
             'protocol_revisions': [VERSION, 'physical-stories-v1', 'smart-swarm-physical-study-v1'],
             'contract_sha256': CONTRACT_SHA, 'modes': ['hardware', 'mujoco', 'replay', 'fixture'],
             'task_groups': ['station_setup', 'component_pilot', 'development', 'study', 'paired_control'],
@@ -23,7 +23,13 @@ def descriptor():
 def all_cards(config):
     original = prepare(config)['cards']
     path = config['data_root'] / 'collection-plans/smart-swarm-physical-study-v1.json'
-    return original + (load(path)['cards'] if path.exists() else [])
+    cards = original + (load(path)['cards'] if path.exists() else [])
+    from .lab_attempts import registry, replacement_card
+    for item in registry(config)['attempts']:
+        if item['kind']!='component_pilot':
+            parent, = [row for row in cards if row['story_id']==item['allocation_id']]
+            cards.append(replacement_card(parent,item))
+    return cards
 
 
 def task_card(config, raw):
@@ -39,7 +45,8 @@ def task_card(config, raw):
             'step': step, 'instruction': instruction, 'allowed_actions': actions,
             'outcomes': ['placement_succeeded', 'placement_failed', 'unknown'],
             'validation': 'Native finalized RGB/state/actions and causal clocks, then source-group scientific admission',
-            'assistance': 'Record human placement or relocation explicitly. Complete failed placement is story data.'}
+            'assistance': 'Record human placement or relocation explicitly. Complete failed placement is story data.',
+            **{key:raw[key] for key in ('allocation_id','parent_attempt_id','attempt_number') if key in raw}}
 
 
 def station_card():
@@ -64,7 +71,9 @@ def revision(config, task):
     else:
         path = config['data_root'] / 'physical-stories' / task / 'trial.json'
     value = path.read_bytes() if path.exists() else json_bytes({'task': task, 'state': 'unstarted'})
-    return sha256(value).hexdigest()
+    paths = [config['data_root']/'lab'/f'{task}-{suffix}.json' for suffix in ('native-start','native-finish')]
+    paths += [config['data_root']/'lab'/name for name in ('replacement-attempts.json','station-profile.json','station-views.json')]
+    return sha256(value + b''.join(p.read_bytes() for p in paths if p.exists())).hexdigest()
 
 
 def task_list(config, group='development', offset=0, limit=24):
@@ -73,8 +82,9 @@ def task_list(config, group='development', offset=0, limit=24):
     if group == 'station_setup':
         return {'tasks': [station_card()], 'total': 1}
     if group == 'component_pilot':
-        from .lab_pilot import pilot_cards
-        return {'tasks': pilot_cards(config)[offset:offset+limit], 'total': 4}
+        from .lab_pilot import pilot_cards, present
+        cards = pilot_cards(config)
+        return {'tasks': [present(config,card) for card in cards[offset:offset+limit]], 'total': len(cards)}
     if group in ('study', 'paired_control'):
         prepare_study(config)
     cards = all_cards(config)

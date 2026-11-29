@@ -41,7 +41,10 @@ def native_record(config, task, action, args):
         if args != {'explicit_user_stop': True}:
             raise ValueError('Explicit native STOP is required')
         return native_request(config, '/api/record/stop', {})
-    acknowledgement = native_request(config, '/api/record/end', {})
+    if not raw.get('session_id'):
+        raise ValueError('Native Finish requires the current native session identity')
+    acknowledgement = native_request(config, '/api/lab/record/finish',
+                                     {'dataset_id':dataset,'session_id':raw['session_id']})
     path = config['data_root'] / 'lab' / f'{task}-native-finish.json'
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic(path, {'acknowledgement': acknowledgement, 'native_episode_id': raw.get('episode_id'),
@@ -75,17 +78,24 @@ def review(config):
     return record
 
 
+def component(config, task, name, args):
+    from .lab_pilot import start
+    from .lab_pilot_save import observe, review, refresh, retain
+    handlers = {'start':lambda:start(config,task), 'observe_pilot':lambda:observe(config,task,args),
+                'review_pilot':lambda:review(config,task), 'refresh':lambda:refresh(config,task),
+                'close_incomplete':lambda:retain(config,task,args)}
+    if name not in handlers:
+        raise ValueError('Unsupported component pilot action')
+    return handlers[name]()
+
+
 def execute(config, request):
     task, name, args = request['target_id'], request['action'], request['arguments']
+    if name == 'replace_attempt':
+        from .lab_attempts import replace
+        return replace(config,task,args)
     if task.startswith('component-pilot-') and name not in ('start_recording','finish_recording','stop_recording'):
-        from .lab_pilot import start, observe
-        from .studio import sync_pilot, native_binding
-        if name == 'start':
-            return start(config, task)
-        if name == 'observe_pilot':
-            return observe(config, task, args)
-        if name == 'review_pilot':
-            return sync_pilot(config, native_binding(config))
+        return component(config,task,name,args)
     if name == 'start':
         require_study_release(config, task)
         return begin(config, task, staged=True, evaluation_mode=args.get('evaluation_mode', 'blind_offline'))
@@ -106,6 +116,7 @@ def execute(config, request):
     if name == 'reveal':
         return terminal_reveal(config, task, args['outcome'], args['relations_preserved'])
     if name == 'close_incomplete':
+        saved_raw(config,task)
         return close_interrupted_story(config, task, args['reason'])
     return auxiliary(config, request)
 
@@ -136,5 +147,15 @@ def auxiliary(config, request):
         return review(config)
     if action == 'refresh':
         trial = config['data_root'] / 'physical-stories' / request['target_id']
+        saved_raw(config,request['target_id'])
         return recover_story(config, trial)
     raise ValueError('Unsupported project action')
+
+
+def saved_raw(config, task):
+    """Bind completed save by native finish identity even when a story marker is absent."""
+    from .lab_pilot_save import refresh
+    finish = config['data_root']/'lab'/f'{task}-native-finish.json'
+    trial = config['data_root']/'physical-stories'/task/'trial.json'
+    if finish.exists() and trial.exists():
+        return refresh(config,task,path=trial)

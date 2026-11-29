@@ -20,6 +20,7 @@ def confirm(config, arguments):
     if not all(row['rgb_fresh'] and row['clock_within_limit'] for row in roles.values()):
         raise ValueError('Live native witness RGB and clocks must be available for station qualification')
     record = {'schema':'smart-swarm-table-visible-station-v1', 'distributed_verified':True,
+              'geometry_revision':arguments['framing_receipt_sha256'],
               'homebrain_boot_id':homebrain_boot(), 'observations':arguments, 'views':views,
               'verified_unix_s':time.time(), 'source':'explicit_attended_operator_sightline_observation',
               'transfer_protocol':'No table-to-floor transfer. Keep all object relations in the fixed top camera view.'}
@@ -36,3 +37,12 @@ def capture(config):
               'meaning':'Operator qualification views only. Excluded from learned runtime and research admission.'}
     atomic(path, record)
     return {'receipt':str(path),'sha256':sha(path),'views':record}
+
+
+def current(config):
+    profile, views = [config['data_root']/'lab'/name for name in ('station-profile.json','station-views.json')]
+    if not profile.exists() or not views.exists():
+        return False
+    record = load(profile)
+    return bool(record.get('distributed_verified') and record.get('homebrain_boot_id')==homebrain_boot()
+                and record.get('geometry_revision')==sha(views))

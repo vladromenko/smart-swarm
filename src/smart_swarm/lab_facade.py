@@ -44,19 +44,24 @@ class ProjectFacade:
             path = trial / name
             if path.is_file():
                 receipts.append({'path': str(path), 'sha256': sha256(path.read_bytes()).hexdigest()})
+        if target.startswith('component-pilot-'):
+            for suffix in ('','-native-start','-native-finish'):
+                path = self.root/f'{target}{suffix}.json'
+                if path.is_file():
+                    receipts.append({'path':str(path),'sha256':sha256(path.read_bytes()).hexdigest()})
         return {'api_version': API, 'project_id': PROJECT, 'task_id': target, 'attempt_id': target if state else None,
                 'session_id': target, 'revision': revision(self.config, target), 'step': card['step'],
                 'instruction': card['instruction'], 'allowed_actions': card['allowed_actions'], 'receipts': receipts,
                 'native_ids': {key: state.get(key) for key in ('studio_dataset_id','native_episode_id','fleet_capture_id')} if state else {},
-                'pending_work': self.store.interrupted(), 'readiness': self.readiness(), 'blockers': self.blockers(card)}
+                'pending_work': self.store.interrupted(('pending','unknown')), 'readiness': self.readiness(), 'blockers': self.blockers(card)}
 
     def present_card(self, target):
         if target == 'station-setup':
             return station_card()
         if target.startswith('component-pilot-'):
-            from .lab_pilot import pilot_cards
+            from .lab_pilot import pilot_cards, present
             card, = [row for row in pilot_cards(self.config) if row['task_id'] == target]
-            return card
+            return present(self.config,card)
         return task_card(self.config, self.card(target))
 
     def card(self, identifier):
@@ -70,13 +75,10 @@ class ProjectFacade:
         return load(path) if path.exists() else {'status': 'not_checked', 'action': 'readiness'}
 
     def blockers(self, card):
-        from .physical_story_source import homebrain_boot
-        path = self.root / 'station-profile.json'
+        from .lab_station import current
         if card.get('dataset_intent') in ('technical_setup','technical_operator_pilot'):
             return []
-        station = load(path) if path.exists() else {}
-        current = station.get('distributed_verified') and station.get('homebrain_boot_id') == homebrain_boot()
-        return [] if current else ['DISTRIBUTED_SIGHTLINES_UNVERIFIED']
+        return [] if current(self.config) else ['DISTRIBUTED_SIGHTLINES_UNVERIFIED']
 
     def action(self, request):
         validate_request(request)

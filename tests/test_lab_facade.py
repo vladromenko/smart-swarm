@@ -85,11 +85,11 @@ def test_finish_only_requests_native_save_and_does_not_admit(tmp_path, monkeypat
     def native(_, endpoint, payload=None):
         calls.append(endpoint)
         if endpoint == '/api/status':
-            return {'recording':{'active':True,'dataset_id':'ds_1234567890123456','episode_id':'ep_current'}}
+            return {'recording':{'active':True,'dataset_id':'ds_1234567890123456','episode_id':'ep_current','session_id':'session_current'}}
         return {'command_queued':'end'}
     monkeypatch.setattr('smart_swarm.studio.native_request',native)
     result = lab_actions.native_record(config,task,'finish_recording',{})
-    assert result == {'command_queued':'end'} and calls == ['/api/status','/api/record/end']
+    assert result == {'command_queued':'end'} and calls == ['/api/status','/api/lab/record/finish']
     assert not (trial/'motor-intake.json').exists()
     assert load(tmp_path/'lab'/f'{task}-native-finish.json')['native_episode_id']=='ep_current'
 

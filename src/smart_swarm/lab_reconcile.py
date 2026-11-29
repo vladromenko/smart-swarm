@@ -10,6 +10,18 @@ def evidence(config, request):
         path = config['data_root']/'lab'/f"{request['target_id']}-{suffix}.json"
         if path.exists():
             return {'native_request_receipt':load(path)}
+    if action in ('capture_station','confirm_station'):
+        from .lab_station import current
+        name = 'station-views.json' if action=='capture_station' else 'station-profile.json'
+        path = config['data_root']/'lab'/name
+        if path.exists() and (action=='capture_station' or (current(config) and
+                load(path)['geometry_revision']==args['framing_receipt_sha256'])):
+            return {'station_receipt':load(path)}
+    if action=='replace_attempt':
+        from .lab_attempts import registry
+        saved = next((row for row in registry(config)['attempts'] if row['parent_attempt_id']==request['target_id']),None)
+        if saved:
+            return {'replacement':saved}
     state = session_state(config, request['target_id'])
     if state is None:
         return None

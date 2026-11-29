@@ -1,0 +1,108 @@
+"""Additive operator metadata. Scientific phases and evidence stay with Smart Swarm."""
+import time
+from .lab_attempts import kind, allocation_id
+from .lab_domain import session_state
+from .episode import load
+
+VERSION = 'smart-swarm.operator.v1'
+PHASES = ('setup','prepare','record','save','observe','review','reset')
+STORY_PHASES = ('setup','placement','save_placement','mobile_lead_in','relocation','settled_capture','pending_reveal','review','reset')
+LABELS = {'start':'Prepare attempt','start_recording':'Start recording','finish_recording':'Finish and save',
+          'stop_recording':'Stop recording','observe_pilot':'Confirm outcome','review_pilot':'Validate saved attempt',
+          'mark':'Confirm observed event','start_mobile':'Start mobile evidence','grant_relocation':'Begin relocation',
+          'predict':'Seal decision inputs','reveal':'Confirm evaluator outcome','review':'Review saved evidence',
+          'refresh':'Check saved recording','replace_attempt':'Prepare replacement attempt','close_incomplete':'Retain interrupted attempt',
+          'readiness':'Check readiness','capture_station':'Capture station views','confirm_station':'Confirm station views',
+          'begin_attended_check':'Begin attended check','confirm_attended_check':'Confirm attended check'}
+
+
+def phase_authority(task_kind, step):
+    mobile = step in ('mobile_lead_in','relocation','settled_capture')
+    recorder = 'explorer' if mobile else 'studio'
+    return {'recorder':recorder,'event_time':'native Homebrain monotonic boundary at observation',
+            'annotation_time':'separate operator submission timestamp', 'control_target':None if mobile else 'so101',
+            'requires_writer_recording':step in ('placement','record','placement_recording'),
+            'permits_observation_with_studio_idle':mobile}
+
+
+def workflow(config, task, card, step, actions, context=None):
+    task_kind = kind(card)
+    state = session_state(config,task) or {}
+    authority = phase_authority(task_kind,step)
+    recommended = next((name for name in actions if name not in ('readiness','close_incomplete','stop_recording')), None)
+    required_phase = None
+    if task_kind in ('development','study','paired_control') and state.get('markers') is not None and state.get('card'):
+        from .physical_story_source import story_phases
+        ordered = story_phases(state)
+        required_phase = next((value for value in ordered if value not in state['markers']),None)
+    return {'version':VERSION,'task_kind':task_kind,'task_id':task,'allocation_id':allocation_id(config,task),
+            'attempt_id':task if state else None,'parent_attempt_id':card.get('parent_attempt_id'),
+            'ordered_phases':list(PHASES if task_kind in ('station','component_pilot') else STORY_PHASES),
+            'current_phase':step,'recommended_action':recommendation(recommended,context or {}),
+            'phase_authority':authority,'required_phase':required_phase,
+            'participants':participants(task_kind,authority,availability(config)), 'observation_fields':observation_fields(required_phase,task_kind),
+            'instructions':{key:card[key] for key in ('placement','relocation','withheld','reset') if key in card},
+            'source':{'authority':'Smart Swarm project journal','observed_unix_s':time.time(),'freshness':'current_project_read'},
+            'setup_media':card.get('setup_media',[]),'native_recording_id':state.get('native_episode_id'),
+            'capture_state':{'studio':state.get('raw_save',state.get('staged_studio_recording')),
+                             'explorer_capture_id':state.get('fleet_capture_id')},
+            'pending_work':(context or {}).get('pending_work',[]),'next_eligible_task':following(config,card)}
+
+
+def recommendation(action, context):
+    requirements = {'start':['Current attended native qualification','Idle writer','Verified scene setup'],
+        'start_recording':['Explicit operator start','Approved native leader control','Current native STOP generation'],
+        'observe_pilot':['Completed exact native save','Native control stopped','Scene unchanged'],
+        'mark':['Observe the current phase immediately','Use the phase recorder timing authority'],
+        'replace_attempt':['Retained technical invalidity','Preserved source group and split'],
+        'predict':['Finalized mobile archive','No evaluator reveal in decision inputs']}
+    blockers = list(context.get('blockers',[])) if action=='start' else []
+    if context.get('pending_work'):
+        blockers.append('Wait for operation reconciliation before another side effect')
+    return {'action':action,'label':LABELS.get(action,action),'prerequisites':requirements.get(action,[]),
+            'blocked_reason':'; '.join(blockers) or None}
+
+
+def following(config, card):
+    from .lab_progress import next_task
+    from .lab_cards import all_cards
+    from .lab_pilot import pilot_cards
+    cards = pilot_cards(config) if kind(card)=='component_pilot' else all_cards(config)
+    return next_task(config,cards)
+
+
+def participants(task_kind, authority, observed=None):
+    roles = [('so101','placement witness','studio','leader_arm')]
+    if task_kind not in ('station','component_pilot'):
+        roles += [('tank','relocation witness','explorer','keyboard_or_gamepad'),
+                  ('rosmaster','memory receiver','explorer','keyboard_or_gamepad')]
+    return [{'robot_id':robot,'role':role,'recorder':recorder,'preparation_control_profile':control,
+             'control_permitted_in_current_phase':authority['control_target']==robot,
+             'availability':(observed or {}).get(robot,{'state':'unknown','reason':'Read existing native status'}),
+             'status_authority':recorder,
+             'observation_streams':['wrist','top'] if robot=='so101' else ['front']} for robot,role,recorder,control in roles]
+
+
+def availability(config):
+    path = config['data_root']/'lab/last-readiness.json'
+    if not path.exists():
+        return {}
+    cached, stamp = load(path),path.stat().st_mtime
+    component = cached.get('component',{})
+    mobile = cached.get('distributed',{}).get('mobile_rgb_and_clocks',{}).get('roles',{})
+    ready = {robot:{'state':'ready' if row.get('rgb_fresh') and row.get('clock_within_limit') else 'unavailable',
+                    'evidence':row} for robot,row in mobile.items()}
+    ready['so101'] = {'state':component.get('status','unknown'),'evidence':component.get('blocking_issues',[])}
+    for value in ready.values():
+        value.update(source=str(path),observed_unix_s=stamp,age_s=max(0,time.time()-stamp),
+                     freshness='cached_recent' if time.time()-stamp<=30 else 'stale_recheck_native')
+    return ready
+
+
+def observation_fields(required_phase, task_kind):
+    if required_phase=='relocation_closed':
+        return [{'name':'observed_change','choices':['confirmed','different','unknown'],'meaning':'Observed carrier movement'},
+                {'name':'assistance','choices':['human_relocation','attended_native_motion','none','unknown']}]
+    assistance = ['attended_native_motion','manual_scene_assistance','unknown'] if task_kind=='component_pilot' else ['attended_native_motion','human_hand_assistance','none','unknown']
+    return [{'name':'outcome','choices':['placement_succeeded','placement_failed','unknown'],
+             'meaning':'Observed containment after release and withdrawal'}, {'name':'assistance','choices':assistance}]

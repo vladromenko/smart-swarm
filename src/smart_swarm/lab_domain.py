@@ -23,7 +23,11 @@ def session_state(config, task):
     if task.startswith('component-pilot-'):
         from .lab_pilot import pilot_path
         path = pilot_path(config, task)
-        return load(path) if path.exists() else None
+        if not path.exists():
+            return None
+        state = {**load(path),'task_kind':'component_pilot'}
+        state.pop('markers',None)
+        return state
     path = config['data_root'] / 'physical-stories' / task / 'trial.json'
     return load(path) if path.exists() else None
 
@@ -34,7 +38,8 @@ def phase(config, task):
         return 'setup', ['start'], 'Prepare the scene and confirm readiness before recording.'
     status, markers = state['status'], state['markers']
     if status in ('complete', 'incomplete', 'rejected'):
-        return status, ['review'], 'Recording is saved. Read admission and outcome receipts before reset.'
+        actions = ['review'] if status=='complete' else ['review','replace_attempt']
+        return status, actions, 'Evidence is retained. Review the observed result before resetting or replacing technical failure.'
     if status == 'pending_reveal':
         return status, ['reveal', 'close_incomplete'], 'Keep the relation fixed. Reveal the outcome only in the evaluator view.'
     if status == 'placement_recording':

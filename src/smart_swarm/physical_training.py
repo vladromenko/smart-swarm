@@ -7,6 +7,10 @@ from .physical_motor_dataset import PhysicalMotorDataset, CAMERA_KEYS
 
 
 class NativeTrainingData(PhysicalMotorDataset):
+    def __init__(self, record, split, chunk_size, *, technical=False):
+        super().__init__(record,split,chunk_size,technical=technical)
+        self._source_groups = [row['scene_group_id'] for row in record['prefixes'] if row['split']==split]
+
     def __getitem__(self, index):
         row = super().__getitem__(index)
         import torch.nn.functional as functional
@@ -19,7 +23,8 @@ class NativeTrainingData(PhysicalMotorDataset):
         previous = self._stops[place-1] if place else 0
         segment = self._episodes[place]
         return {'export': str(segment._native.root), 'native_dataset_row': segment.start + index - previous,
-                'episode_prefix': place, 'prefix_local_row': index-previous}
+                'episode_prefix': place, 'prefix_local_row': index-previous,
+                'scene_group_id': self._source_groups[place]}
 
 
 def training_statistics(reader):
@@ -69,81 +74,28 @@ def policy_for(model, stats, *, technical=False, weights=None, backbone=None):
     return policy.float(), pre, post
 
 
-def native_train(corpus, output, *, model='act', technical=False, updates=1, wall_seconds=90, weights=None, backbone=None):
-    import torch
-    torch.set_num_threads(2)
-    torch.manual_seed(3)
-    if not 1 <= updates <= 5000 or not 1 <= wall_seconds <= 7200:
-        raise ValueError('Native training exceeds the original update or wall cap')
+def native_train(corpus, output, *, model='act', technical=False, updates=1, wall_seconds=90,
+                 weights=None, backbone=None, resume=False, batch_size=2, stop_after=None, validation_every=250):
+    from .native_fit import initialize, run
+    if not 1<=updates<=(2000 if model=='smolvla' else 5000) or not 1<=wall_seconds<=7200:
+        raise ValueError('Native fit exceeds the original model update or wall cap')
+    if not 1<=batch_size<=8 or validation_every<1 or (stop_after is not None and stop_after<1):
+        raise ValueError('Invalid native batch, validation or stop boundary')
+    options = dict(model=model,technical=technical,updates=updates,wall_seconds=wall_seconds,weights=weights,
+                   backbone=backbone,resume=resume,batch_size=batch_size,stop_after=stop_after,validation_every=validation_every)
+    cancel = output/'cancel.request'
+    options['cancel_at_start'] = cancel.read_bytes() if cancel.exists() else None
     started = time.monotonic()
-    record = load(corpus)
-    split = 'development' if technical else 'train'
-    chunk = 3 if technical else 50 if model=='smolvla' else 24
-    reader = NativeTrainingData(record, split, chunk, technical=technical)
-    if not len(reader):
-        raise ValueError('INSUFFICIENT_DATA. No admitted native training samples')
-    from .lab_jobs import motor_eligibility
-    if not technical and not motor_eligibility(record)['eligible']:
-        raise ValueError('INSUFFICIENT_DATA. Native training requires independent train and validation groups')
-    output.mkdir(parents=True, exist_ok=False)
-    stats = training_statistics(reader)
-    policy, pre, post = policy_for(model, stats, technical=technical, weights=weights, backbone=backbone)
-    optimizer = torch.optim.AdamW(policy.parameters(), lr=1e-5)
-    exposure = []
-    losses = optimize(policy, pre, reader, optimizer, updates, started + wall_seconds, exposure)
-    checkpoint = output / 'pretrained_model'
-    policy.save_pretrained(checkpoint)
-    pre.save_pretrained(checkpoint)
-    post.save_pretrained(checkpoint)
-    evaluation = reader if technical else NativeTrainingData(record, 'validation', chunk, technical=False)
-    proof = reload_evaluate(checkpoint, evaluation)
-    receipt = {'status': 'trained', 'model': model, 'source': record['source'], 'technical_only': technical,
-               'run_mode': 'native_replay_fixture' if technical else 'hardware_recordings', 'corpus_sha256': sha(corpus),
-               'optimizer_updates': len(losses), 'losses': losses, 'sample_ids': exposure, 'split': split,
-               'normalization_source': 'training prefix rows only', 'ordered_cameras': list(CAMERA_KEYS),
-               'image_profile': 'native-two-rgb-128-v1', 'checkpoint': str(checkpoint), 'evaluation': proof,
-               'closed_loop_manipulations': 0, 'elapsed_s': time.monotonic()-started}
-    atomic(output / 'run.json', receipt)
-    return receipt
-
-
-def optimize(policy, pre, reader, optimizer, updates, deadline, exposure):
-    import torch
-    from torch.utils.data import default_collate
-    losses = []
-    policy.train()
-    for update in range(updates):
-        if time.monotonic() >= deadline:
-            raise TimeoutError('Native motor fit reached its declared wall cap')
-        index = update % len(reader)
-        batch = default_collate([reader[index]])
-        optimizer.zero_grad()
-        loss, _ = policy(pre(batch))
-        if not torch.isfinite(loss):
-            raise ValueError('Native motor fit produced nonfinite loss')
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(policy.parameters(), 1.)
-        optimizer.step()
-        losses.append(float(loss.detach()))
-        exposure.append(reader.identity(index))
-    return losses
+    ctx = initialize(corpus,output,options)
+    ctx.elapsed += time.monotonic()-started
+    return run(ctx,options)
 
 
 def reload_evaluate(checkpoint, reader):
-    import torch
-    from torch.utils.data import default_collate
     from lerobot.configs import PreTrainedConfig
     from lerobot.policies.factory import get_policy_class, make_pre_post_processors
+    from .native_validation import evaluate
     config = PreTrainedConfig.from_pretrained(str(checkpoint))
-    policy = get_policy_class(config.type).from_pretrained(str(checkpoint), config=config).eval()
-    pre, post = make_pre_post_processors(config, pretrained_path=str(checkpoint))
-    row = reader[0]
-    batch = default_collate([row])
-    policy.reset()
-    with torch.inference_mode():
-        action = post(policy.select_action(pre(batch)))
-    if action.shape != (1,6) or not torch.isfinite(action).all():
-        raise ValueError('Reloaded native policy emitted invalid decoded commands')
-    return {'scope': 'offline native sample after checkpoint reload', 'sample_id': reader.identity(0),
-            'decoded_action': action[0].tolist(), 'mean_absolute_native_action_error': float((action[0]-row['action'][0]).abs().mean()),
-            'task_outcome': 'unmeasured', 'controller_execution': 'not_requested'}
+    policy = get_policy_class(config.type).from_pretrained(str(checkpoint),config=config).eval()
+    pre, post = make_pre_post_processors(config,pretrained_path=str(checkpoint))
+    return evaluate(policy,pre,post,reader)

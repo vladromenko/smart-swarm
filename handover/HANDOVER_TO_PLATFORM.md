@@ -1,5 +1,8 @@
 # Smart Swarm handover
 
+Current handover, 29 November: use the published Homebrain Lab plugin registration and `smart_swarm.lab_api:HomebrainProject`, not a new menu-owned recording path. The shared menu/launcher remains externally owned. [Implementation status](../docs/LAB_PASS_2026-11-29.md), [operator metadata and regression fixtures](../docs/LAB_OPERATOR_CONTRACT.md), [research jobs](../docs/LAB_TRAINING.md), and [first attended session](../docs/FIRST_EVENING_RU.md) supersede older workflow details below. All historical experiments remain preserved.
+
+
 Menu launch details · [Experiment descriptor template](../experiment.example.json)
 
 Smart Swarm owns its experiment workflow, native service adapters, data, training, checkpoints and research evaluation. The menu points to the standalone `Smart_Swarm.command` entrypoint in the descriptor. The Robot Lab status registration was exercised using the explicit `ROBOT_LAB_SWARM_HANDOVER` path. The descriptor lists hardware support for the attended native recording workflow. Launching the command opens the operator menu. Native actuation requires explicit operator control in Studio.

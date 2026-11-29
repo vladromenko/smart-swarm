@@ -21,18 +21,24 @@ class HomebrainProject:
 
     def tasks(self, **options):
         page = self.domain.call({'method':'tasks','params':options})
-        return {'tasks':[wire_card(card) for card in page['tasks']], 'total':page['total']}
+        from .lab_operator import workflow
+        cards = [{**card,'operator':workflow(self.domain.config,card['task_id'],card,card['step'],card['allowed_actions'])}
+                 for card in page['tasks']]
+        return {'tasks':[wire_card(card) for card in cards], 'total':page['total']}
 
     def snapshot(self, target='station-setup'):
         raw = self.domain.snapshot(target)
+        from .lab_operator import workflow
+        operator = workflow(self.domain.config,target,self.domain.present_card(target),raw['step'],raw['allowed_actions'],raw)
         number = self.domain.store.revision(target, raw['revision'])
         return {'contract_version':VERSION, 'session_id':raw['session_id'], 'project_id':raw['project_id'],
-                'task_id':target, 'robot_id':'so101', 'domain':'physical', 'revision':number, 'state':raw['step'],
+                'task_id':target, 'robot_id':operator['phase_authority']['control_target'] or 'tank', 'domain':'physical', 'revision':number, 'state':raw['step'],
                 'instruction':raw['instruction'], 'permitted_actions':raw['allowed_actions'],
                 'native_ids':{key:value for key,value in raw['native_ids'].items() if value is not None},
                 'readiness':raw['readiness'], 'recording':{}, 'receipts':raw['receipts'],
                 'pending_work':[{'operation_id':identifier,'action':req['action']} for identifier,req in raw['pending_work']],
-                'blockers':raw['blockers'], 'recovery':None, 'project_state':{'task_revision_sha256':raw['revision']}}
+                'blockers':raw['blockers'], 'recovery':None, 'project_state':{'task_revision_sha256':raw['revision'],
+                 'operator':operator,'required_phase':operator['required_phase']}}
 
     def action(self, request):
         allowed = {'contract_version','project_id','session_id','target_id','action','expected_revision','idempotency_key','arguments'}
@@ -64,14 +70,35 @@ class HomebrainProject:
         name, params = message['method'], message.get('params',{})
         from .lab_progress import progress
         handlers = {'descriptor':self.descriptor,'tasks':lambda:self.tasks(**params),'snapshot':lambda:self.snapshot(**params),
-                    'progress':lambda:progress(self.domain.config),
+                    'progress':lambda:progress(self.domain.config,**params),
                     'action':lambda:self.action(params), 'jobs':recipes,
                     'operation':lambda:self.operation(params['identifier']),
                     'events':lambda:self.events(**params),
-                    'reconcile':lambda:self.reconcile_operation(params['identifier'])}
+                    'reconcile':lambda:self.reconcile_operation(params['identifier']),
+                    'inspect':lambda:self.inspect(**params),
+                    'job_status':lambda:self.job_control('status',params['identifier']),
+                    'job_cancel':lambda:self.job_control('cancel',params['identifier'])}
         if name not in handlers:
             raise ValueError('Unknown project facade method')
         return handlers[name]()
+
+    def job_control(self, action, identifier):
+        from . import lab_job_control
+        return getattr(lab_job_control,action)(self.domain.config,identifier)
+
+    def inspect(self, target='station-setup', field='next_action'):
+        """Read-only assistant context, excluded from research policy observations."""
+        snapshot = self.snapshot(target)
+        operator = snapshot['project_state']['operator']
+        choices = {'explanation':{'instruction':snapshot['instruction'],'operator':operator},
+                   'next_action':operator['recommended_action'],'progress':self.call({'method':'progress'}),
+                   'participants':{'participants':operator['participants'],'readiness':snapshot['readiness']},
+                   'missing_evidence':{'blockers':snapshot['blockers'],'pending':snapshot['pending_work']},
+                   'recording':{'native_ids':snapshot['native_ids'],'receipts':snapshot['receipts'],
+                                'capture':operator['capture_state']}}
+        if field not in choices:
+            raise ValueError('Unknown read-only assistant inspection field')
+        return {'namespace':'operator_context_only','source':operator['source'],'task_id':target,'value':choices[field]}
 
     def operation(self, identifier):
         request = self.domain.store.request(identifier)
@@ -104,4 +131,5 @@ def wire_card(raw):
             'phases':[{'id':raw['step'],'instruction':raw['instruction'],
                        **{key:raw[key] for key in ('placement','relocation','withheld','reset','assistance') if key in raw}}],
             'allowed_actions':raw['allowed_actions'],'outcome_requirements':raw['outcomes'],
-            'eligibility':'requires_project_and_native_receipts','blockers':[], 'native':{'validation':raw['validation']}}
+            'eligibility':'requires_project_and_native_receipts','blockers':[],
+            'native':{'validation':raw['validation'],**({'operator':raw['operator']} if 'operator' in raw else {})}}

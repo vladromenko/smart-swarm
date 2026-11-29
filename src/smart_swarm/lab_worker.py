@@ -15,7 +15,7 @@ def main():
     try:
         response = {'status': 'accepted', 'value': execute(config, payload['request'])}
     except Exception as error:
-        response = {'status': 'unknown' if isinstance(error, (OSError, TimeoutError, SubprocessError)) else 'rejected',
+        response = {'status': 'unknown' if isinstance(error, (OSError, TimeoutError, SubprocessError, StillPending)) else 'rejected',
                     'reason': f'{type(error).__name__}. {error}'}
     atomic(Path(sys.argv[2]), response)
 

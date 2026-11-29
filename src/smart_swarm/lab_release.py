@@ -8,7 +8,8 @@ def freeze(config):
     from .physical_evidence_dataset import publish
     from .physical_learned import PROFILE
     station = config['data_root'] / 'lab/station-profile.json'
-    if not station.exists() or load(station).get('homebrain_boot_id') != homebrain_boot():
+    from .lab_station import current
+    if not current(config):
         raise ValueError('A current attended distributed station qualification is required')
     corpus = publish(config)
     development = [row for row in corpus['records'] if row['split']=='development'
@@ -18,6 +19,7 @@ def freeze(config):
         raise ValueError('Four verified development histories per family are required before study release')
     plan = prepare_study(config)
     release = {'schema':'smart-swarm-study-release-v1','allocation_sha256':plan['allocation_sha256'],
+               'replacement_rule':'smart-swarm-replacement-rule-v1',
                'station_sha256':sha(station),'evidence_profiles_sha256':sha(PROFILE),
                'development_corpus':corpus['manifest'],'family_coverage':counts}
     path = config['data_root'] / 'lab/study-release.json'
@@ -36,3 +38,6 @@ def verify(config):
     plan = prepare_study(config)
     if record['allocation_sha256'] != plan['allocation_sha256'] or record['evidence_profiles_sha256'] != sha(PROFILE):
         raise ValueError('The study allocation or frozen visual evidence model profile changed')
+    from .lab_station import current
+    if not current(config) or record['station_sha256']!=sha(config['data_root']/'lab/station-profile.json'):
+        raise ValueError('The station camera geometry changed after study release')
