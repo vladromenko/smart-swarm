@@ -16,7 +16,7 @@ def recipes():
         {'id':'visual-evidence-adaptation-v1','purpose':'native visual evidence adaptation','model':'causal GRU event-only and event-plus-reveal heads',
          'data':'reviewed role-scoped native histories, train/validation groups and masked unknown labels',
          'compute_profile':'separate existing native CPU reservation','updates_cap':120,'wall_seconds_cap':1800,
-         'entrypoint':['scripts/train_visual_evidence.py'],'status':'requires_admitted_native_train_validation'},
+         'entrypoint':['scripts/train_visual_evidence.py'],'resumable':True,'status':'requires_admitted_native_train_validation'},
         {'id':'native-act-reload-smoke-v1','purpose':'technical checkpoint/resume smoke; no competence claim','model':'ACT',
          'updates_cap':4,'wall_seconds_cap':180,'entrypoint':['scripts/train_physical_motor.py','--technical'],
          'status':'technical_replay_only'},
@@ -79,12 +79,17 @@ def submit_evidence(config, args):
     if args['corpus_sha256']!=sha(manifest):
         raise ValueError('The admitted evidence corpus changed after review')
     output = config['data_root']/'training-runs'/('visual-evidence-'+uuid4().hex[:12])
+    if args.get('resume_run_id'):
+        from .lab_job_control import directory
+        output=directory(config,args['resume_run_id'])
+        if not output.name.startswith('visual-evidence-'):raise ValueError('Resume requires an owned visual evidence run')
     runtime = runtime_for(config)
     weights = Path(config.get('evidence_encoder') or load(ROOT/'configs/evidence-pilot.json')['frozen_weights'])
     if not weights.is_file():
         raise ValueError('Configure the verified local frozen evidence encoder before adaptation')
     command = [runtime,str(ROOT/'scripts/train_visual_evidence.py'),'--corpus',str(manifest),'--weights',str(weights),
                '--data',str(output.with_suffix('.data')),'--output',str(output),'--updates','120','--wall-seconds','1800']
+    if args.get('resume_run_id'):command.append('--resume')
     subprocess.run(command,check=True,timeout=1830)
     return {'run_receipt':str(output/'run.json'),'status':load(output/'run.json')['status']}
 

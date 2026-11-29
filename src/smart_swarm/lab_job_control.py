@@ -25,4 +25,4 @@ def cancel(config, identifier):
     output = directory(config,identifier)
     atomic(output/'cancel.request',{'run_id':identifier,'reason':'Explicit cancellation of this owned research job'})
     return {'status':'cancellation_requested','run_id':identifier,
-            'meaning':'The worker stops after its current bounded step and saves resumable motor state'}
+            'meaning':'The worker stops after its current bounded step and saves resumable optimizer and exposure state'}

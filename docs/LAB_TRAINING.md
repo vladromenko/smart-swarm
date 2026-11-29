@@ -31,10 +31,16 @@ For the technical recipe add `--technical --updates 4 --wall-seconds 180`; `--st
 
 The evidence entry point prepares only train/validation. Causal readers copy private RGB, permitted state/history/messages/grants and no evaluator or supervision directories. Features and labels are separate hashed artifacts. Unknown intermediate and terminal labels remain masked. Priors come from training groups. Both event-only and event-plus-reveal heads are trained separately, validated on the full declared validation cohort and checkpointed using predeclared group terminal NLL; temperature and inspection threshold selection use validation only. The final test input directories are not opened.
 
+Evidence jobs now save atomic `resume.pt` with both heads' latest optimizer/scheduler state, independent Torch/Python RNG, sampler exposure, selected checkpoint and cumulative elapsed time. Resume requires identical corpus, frozen encoder, prepared features, supervision, source/model identity and total update/wall budgets. Use the same command with `--resume`; `--stop-after 1` creates a bounded recovery boundary. An explicit resume acknowledges only the cancellation marker present when recovery begins. New cancellation remains effective. `resume_run_id` on the existing evidence recipe resumes that owned run. Historical selected-weight-only jobs remain intact and cannot manufacture optimizer state. Prepared inputs may be reused only when their hashes match the requested corpus, encoder and technical/physical namespace.
+
 ```sh
 PYTHONPATH=src "$LEROBOT_PYTHON" scripts/train_visual_evidence.py \
   --corpus "$ADMITTED_EVIDENCE_CORPUS" --weights "$FROZEN_RESNET18" \
   --data "$PREPARED_FEATURES" --output "$RUN" --updates 120 --wall-seconds 1800
+# Explicit compatible continuation with the same total budgets and prepared inputs:
+PYTHONPATH=src "$LEROBOT_PYTHON" scripts/train_visual_evidence.py \
+  --corpus "$ADMITTED_EVIDENCE_CORPUS" --weights "$FROZEN_RESNET18" \
+  --data "$PREPARED_FEATURES" --output "$RUN" --updates 120 --wall-seconds 1800 --resume
 ```
 
 `--technical` admits labelled MuJoCo/replay material to a separate smoke scope. It never creates physical admissions. Complete F6 input signatures and private features are checked, alongside a resolvable control. Metrics separate unresolved/resolvable histories, inspection/answer counts, Brier score and NLL. This is independent of motor convergence and of the laboratory assistant. Always inspect is reported explicitly and does not pass as useful uncertainty.
