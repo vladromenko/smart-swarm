@@ -17,6 +17,7 @@ def test_setup_advances_only_with_bound_views_and_recorded_attended_check(tmp_pa
     assert project.snapshot('station-setup')['project_state']['operator']['recommended_action']['action']=='begin_attended_check'
     monkeypatch.setattr(studio,'native_status',lambda _: {'fixture':True})
     monkeypatch.setattr(attended_so101,'idle_hardware_snapshot',lambda status,input_mode='leader':status)
+    monkeypatch.setattr(attended_so101,'attended_status',lambda *args:{'current':True})
     attended_begin(config)
     window=load(tmp_path/'lab/attended-window.json')
     assert project.snapshot('station-setup')['project_state']['operator']['phase_authority']['control_target']=='so101'
