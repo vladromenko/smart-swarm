@@ -20,9 +20,9 @@ def relocation_readiness(state, now_ns, rgb_started):
 
 
 def session_state(config, task):
-    from .lab_technical import TASK, state
-    if task==TASK:
-        return state(config)
+    from .lab_technical import is_task, state
+    if is_task(config,task):
+        return state(config,task)
     if task.startswith('component-pilot-'):
         from .lab_pilot import pilot_path
         path = pilot_path(config, task)

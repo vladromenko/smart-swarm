@@ -45,9 +45,9 @@ def native_record(config, task, action, args):
 
 
 def native_start(config,task,dataset,raw,args):
-    from .lab_technical import TASK, start_native
-    if task==TASK:
-        return start_native(config,dataset,raw,args)
+    from .lab_technical import is_task, start_native
+    if is_task(config,task):
+        return start_native(config,dataset,raw,args,task)
     from .studio import native_status,native_request
     from .attended_so101 import attended_status
     from .so101_modes import mode
@@ -107,9 +107,9 @@ def component(config, task, name, args):
 
 def execute(config, request):
     task, name, args = request['target_id'], request['action'], request['arguments']
-    from .lab_technical import TASK, execute as technical
-    if task==TASK:
-        return technical(config,name,args)
+    from .lab_technical import is_task, execute as technical
+    if is_task(config,task):
+        return technical(config,name,args,task)
     if name == 'replace_attempt':
         from .lab_attempts import replace
         return replace(config,task,args)

@@ -44,8 +44,8 @@ class ProjectFacade:
             path = trial / name
             if path.is_file():
                 receipts.append({'path': str(path), 'sha256': sha256(path.read_bytes()).hexdigest()})
-        from .lab_technical import TASK
-        if target.startswith('component-pilot-') or target==TASK:
+        from .lab_technical import is_task
+        if target.startswith('component-pilot-') or is_task(self.config,target):
             for suffix in ('','-native-start','-native-finish'):
                 path = self.root/f'{target}{suffix}.json'
                 if path.is_file():
@@ -57,9 +57,9 @@ class ProjectFacade:
                 'pending_work': self.store.interrupted(('pending','unknown')), 'readiness': self.readiness(), 'blockers': self.blockers(card)}
 
     def present_card(self, target):
-        from .lab_technical import TASK, present as technical
-        if target==TASK:
-            return technical(self.config)
+        from .lab_technical import is_task, present as technical
+        if is_task(self.config,target):
+            return technical(self.config,target)
         if target == 'station-setup':
             from .lab_setup import present
             return present(self.config,station_card())

@@ -85,7 +85,12 @@ def recommendation(action, context,input_mode='leader',task_kind=None):
 
 def following(config, card):
     if kind(card)=='technical_hardware_check':
-        return {'task_id':None,'reason':'Technical hardware checks do not consume a scientific allocation'}
+        from .lab_attempts import registry
+        child = next((row for row in registry(config)['attempts'] if row['parent_attempt_id']==card['task_id']),None)
+        return {'task_id':child['attempt_id'] if child else None,
+                'parent_attempt_id':child['parent_attempt_id'] if child else None,
+                'coverage_gap':'Technical hardware check',
+                'reason':'Open the registered technical replacement; preparation and Start remain explicit' if child else 'Technical hardware checks do not consume a scientific allocation'}
     from .lab_progress import next_task
     from .lab_cards import all_cards
     from .lab_pilot import pilot_cards

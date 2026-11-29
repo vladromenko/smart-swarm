@@ -40,7 +40,8 @@ def replace(config, task, arguments):
         raise ValueError('Only a retained technical incomplete/rejected attempt permits replacement')
     if arguments != {'reason_code':'technical_invalidity'}:
         raise ValueError('Replacement requires the declared technical invalidity rule')
-    cards = [*all_cards(config),*pilot_cards(config)]
+    from .lab_technical import cards as technical_cards
+    cards = [*all_cards(config),*pilot_cards(config),*technical_cards(config)]
     card, = [row for row in cards if row.get('story_id',row.get('task_id'))==task]
     if card['split']=='test' and state.get('decision'):
         raise ValueError('A consumed held-out decision cannot be repeated for outcome selection')

@@ -14,12 +14,26 @@ SETTINGS = {'recording_protocol':PURPOSE,'recording_actor':'codex_agent',
             'auto_advance':False,'keep_open':False,'auto_annotate':False,'sam_live_preview':False}
 
 
-def state_path(config):
-    return config['data_root']/'lab'/f'{TASK}.json'
+def cards(config):
+    from .lab_attempts import registry, replacement_card
+    original = card()
+    return [original]+[replacement_card(original,item) for item in registry(config)['attempts']
+                       if item['kind']==PURPOSE and item['allocation_id']==TASK]
 
 
-def state(config):
-    path = state_path(config)
+def is_task(config, task):
+    return task==TASK or (re.fullmatch(re.escape(TASK)+r'-attempt-[0-9]+',task) is not None
+                          and any(row['task_id']==task for row in cards(config)[1:]))
+
+
+def state_path(config, task=TASK):
+    if not is_task(config,task):
+        raise ValueError('Unknown registered technical attempt')
+    return config['data_root']/'lab'/f'{task}.json'
+
+
+def state(config, task=TASK):
+    path = state_path(config,task)
     return load(path) if path.is_file() else None
 
 
@@ -37,23 +51,27 @@ def card():
             'validation':'Exact native raw save only; no placement observation, export, scientific admission or training.'}
 
 
-def present(config):
-    saved = state(config)
+def present(config, task=TASK):
+    saved = state(config,task)
     step, actions = 'prepare',['start']
     instruction = 'Prepare this separate technical hardware check. Preparation never enables motors or recording.'
     if saved:
         step, actions = 'prepared',['start_recording']
         instruction = 'Select manual input and explicitly Start control. Start recording only the authorized technical point check.'
-    if (config['data_root']/'lab'/f'{TASK}-native-start.json').is_file():
+    if (config['data_root']/'lab'/f'{task}-native-start.json').is_file():
         step, actions = 'record',['finish_recording']
         instruction = 'Only the authorized bounded point inputs are permitted. Finish and save the technical raw recording.'
-    if (config['data_root']/'lab'/f'{TASK}-native-finish.json').is_file():
+    if (config['data_root']/'lab'/f'{task}-native-finish.json').is_file():
         step, actions = 'save',['refresh']
         instruction = 'Wait for native finalization, then check the exact saved technical recording. No outcome confirmation is requested.'
     if saved and saved.get('raw_save'):
         step, actions = 'review',['refresh']
         instruction = 'Technical raw recording retained. Placement qualification remains separate and unchanged. No task outcome is asserted.'
-    return {**card(),'step':step,'allowed_actions':actions,'instruction':instruction}
+    if saved and saved['status']=='incomplete':
+        step, actions = 'incomplete',['replace_attempt']
+        instruction = 'Interrupted technical attempt retained. Prepare an explicit replacement; no controls or recording restart automatically.'
+    current, = [row for row in cards(config) if row['task_id']==task]
+    return {**current,'step':step,'allowed_actions':actions,'instruction':instruction}
 
 
 def require_metadata(metadata):
@@ -65,9 +83,10 @@ def require_metadata(metadata):
         raise ValueError('Expected a separately named native hardware technical check')
 
 
-def binding(config):
+def binding(config, task=TASK):
     from .studio import native_request
-    path = config['data_root']/'lab'/f'{TASK}-binding.json'
+    state_path(config,task)
+    path = config['data_root']/'lab'/f'{task}-binding.json'
     previous = load(path) if path.exists() else None
     catalog = native_request(config,'/api/status')['datasets']
     metadata = next((row for row in catalog if previous and row['dataset_id']==previous['dataset_id']),None)
@@ -139,30 +158,30 @@ def require_manual_control(config, status):
         raise ValueError('The existing native six-joint calibrated bounds are unavailable')
 
 
-def prepare(config, arguments):
+def prepare(config, arguments, task=TASK):
     from .studio import native_request
     if arguments:
         raise ValueError('Technical preparation takes no outcome or qualification assertions')
-    existing = state(config)
+    existing = state(config,task)
     if existing:
         return existing
     preflight(config)
-    bound = binding(config)
+    bound = binding(config,task)
     rows = native_request(config,f"/api/episodes/{bound['dataset_id']}?include_frames=false")
-    record = {'task_id':TASK,'task_kind':PURPOSE,'status':'prepared','studio_dataset_id':bound['dataset_id'],
+    record = {'task_id':task,'task_kind':PURPOSE,'status':'prepared','studio_dataset_id':bound['dataset_id'],
               'dataset_path':bound['dataset_path'],'preexisting_native_episode_ids':[row['id'] for row in rows],
               'technical_check':dict(SETTINGS),'scientific_admission':'excluded','training_demonstration':False}
-    atomic(state_path(config),record)
+    atomic(state_path(config,task),record)
     return record
 
 
-def start_native(config, dataset, raw, arguments):
+def start_native(config, dataset, raw, arguments, task=TASK):
     from .studio import native_request
-    path = config['data_root']/'lab'/f'{TASK}-native-start.json'
+    path = config['data_root']/'lab'/f'{task}-native-start.json'
     if path.exists() or raw.get('active') or arguments!={'explicit_user_start':True,'input_mode':'manual'}:
         raise ValueError('Technical recording requires one explicit manual Start and an idle native writer')
-    saved = state(config)
-    bound = binding(config)
+    saved = state(config,task)
+    bound = binding(config,task)
     if not saved or saved['studio_dataset_id']!=dataset or bound['dataset_id']!=dataset:
         raise ValueError('Prepare and retain the exact technical dataset before recording')
     status = preflight(config,active=True)
@@ -173,15 +192,21 @@ def start_native(config, dataset, raw, arguments):
     return result
 
 
-def refresh(config):
+def refresh(config, task=TASK):
     from .studio import native_request, native_episode_snapshot
-    saved = state(config)
-    finish = config['data_root']/'lab'/f'{TASK}-native-finish.json'
-    opened = config['data_root']/'lab'/f'{TASK}-native-start.json'
+    saved = state(config,task)
+    finish = config['data_root']/'lab'/f'{task}-native-finish.json'
+    opened = config['data_root']/'lab'/f'{task}-native-start.json'
     if not saved or not finish.is_file() or not opened.is_file():
         return {'status':'pending','reason':'Waiting for the explicit native Start and Finish receipts'}
     session = load(opened)['acknowledgement'].get('session_id')
-    episode = load(finish).get('native_episode_id')
+    receipt = load(finish)
+    if receipt.get('interrupted_before_finish'):
+        from .lab_technical_recovery import restore_retention
+        saved = restore_retention(config,task,saved,receipt,session)
+        if saved['retained_native']['storage']=='quarantine':
+            return {'status':'incomplete','retained_native':saved['retained_native'],'interrupted_before_finish':True}
+    episode = receipt.get('native_episode_id')
     rows = native_request(config,f"/api/episodes/{saved['studio_dataset_id']}?include_frames=false")
     matches = [row for row in rows if session and episode and row['id']==episode
                and row['id'] not in saved['preexisting_native_episode_ids'] and row['storage']=='episodes'
@@ -199,19 +224,28 @@ def refresh(config):
     identity = native_episode_snapshot(manifest,expected_metadata=row['metadata'])
     if saved.get('raw_save') and saved['raw_save']['recording']!=identity:
         raise ValueError('The already retained native technical save changed')
-    saved.update(status='saved',native_episode_id=episode,raw_save={'recording':identity,
+    saved.update(status='incomplete' if saved.get('interrupted_before_finish') else 'saved',native_episode_id=episode,raw_save={'recording':identity,
         'dataset_id':saved['studio_dataset_id'],'native_session_id':session,'episode_manifest':str(manifest),
         'recording_actor':'codex_agent','outcome':'unknown','training_demonstration':False,'scientific_admission':'excluded'})
-    atomic(state_path(config),saved)
-    return {'status':'saved','raw_save':saved['raw_save'],'training_demonstration':False,'scientific_admission':'excluded'}
+    atomic(state_path(config,task),saved)
+    return {'status':saved['status'],'raw_save':saved['raw_save'],'training_demonstration':False,'scientific_admission':'excluded'}
 
 
-def execute(config, action, arguments):
+def execute(config, action, arguments, task=TASK):
+    if not is_task(config,task):
+        raise ValueError('Unknown registered technical attempt')
     if action=='start':
-        return prepare(config,arguments)
+        return prepare(config,arguments,task)
     if action=='refresh' and not arguments:
-        return refresh(config)
-    if action in ('start_recording','finish_recording') and (action!='finish_recording' or not arguments):
+        return refresh(config,task)
+    if action=='replace_attempt':
+        from .lab_attempts import replace
+        preflight(config)
+        return replace(config,task,arguments)
+    if action=='finish_recording' and not arguments:
+        from .lab_technical_recovery import finish
+        return finish(config,task)
+    if action=='start_recording':
         from .lab_actions import native_record
-        return native_record(config,TASK,action,arguments)
+        return native_record(config,task,action,arguments)
     raise ValueError('Only explicit technical preparation, native recording/Finish and raw readback are permitted')

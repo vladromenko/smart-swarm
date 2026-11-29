@@ -26,7 +26,7 @@ def all_cards(config):
     cards = original + (load(path)['cards'] if path.exists() else [])
     from .lab_attempts import registry, replacement_card
     for item in registry(config)['attempts']:
-        if item['kind']!='component_pilot':
+        if item['kind'] not in ('component_pilot','technical_hardware_check'):
             parent, = [row for row in cards if row['story_id']==item['allocation_id']]
             cards.append(replacement_card(parent,item))
     return cards
@@ -65,9 +65,9 @@ def station_card():
 
 
 def revision(config, task):
-    from .lab_technical import TASK, state_path
-    if task==TASK:
-        path = state_path(config)
+    from .lab_technical import is_task, state_path
+    if is_task(config,task):
+        path = state_path(config,task)
     elif task.startswith('component-pilot-'):
         from .lab_pilot import pilot_path
         path = pilot_path(config, task)
@@ -86,8 +86,8 @@ def task_list(config, group='development', offset=0, limit=24):
         raise ValueError('Task pagination requires offset >= 0 and limit 1..50')
     if group == 'station_setup':
         from .lab_setup import present
-        from .lab_technical import present as technical
-        cards = [present(config,station_card()),technical(config)]
+        from .lab_technical import cards as technical_cards, present as technical
+        cards = [present(config,station_card()),*[technical(config,row['task_id']) for row in technical_cards(config)]]
         return {'tasks':cards[offset:offset+limit],'total':len(cards)}
     if group == 'component_pilot':
         from .lab_pilot import pilot_cards, present
