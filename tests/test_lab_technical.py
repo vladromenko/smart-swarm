@@ -248,3 +248,15 @@ def test_diagnostic_uses_native_duration_default_and_never_changes_motion_limits
     from smart_swarm.lab_technical import SETTINGS
     assert 'episode_seconds' not in SETTINGS
     assert not {'max_step_degrees','max_speed_degrees_s','max_gripper_step'} & SETTINGS.keys()
+
+
+def test_active_native_controller_has_no_stop_errors_until_it_is_stopped(fixture):
+    config,native=fixture
+    technical.prepare(config,{})
+    native.enable_manual()
+    native.status['native_following_readback']['stop_errors']=None
+    result=technical.require_manual_control(config,native.status)
+    assert result is None
+    native.status['native_following_readback']['stop_errors']=['Torque disable unconfirmed']
+    with pytest.raises(ValueError,match='Start the native manual controller'):
+        technical.require_manual_control(config,native.status)

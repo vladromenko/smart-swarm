@@ -119,7 +119,7 @@ def require_manual_control(config, status):
     if (status['recording_active'] or not status['teleoperation_active'] or not status['native_arm_hardware_open']
             or report.get('input_mode')!='manual' or report.get('phase')!='manual'
             or report.get('state')!='teleoperating' or report.get('source')!='hardware'
-            or report.get('error') is not None or report.get('stop_errors')!=[]):
+            or report.get('error') is not None or bool(report.get('stop_errors'))):
         raise ValueError('Explicitly Start the native manual controller for this technical check first')
     lease = native_request(config,'/api/lab/lease')
     stamp = report.get('last_sample_ns')
