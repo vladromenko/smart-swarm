@@ -123,11 +123,24 @@ def review(config, task):
         result = {'status':'verified' if state['native_export']['status']=='verified' else 'pending_export',
                   'native_export':state['native_export'],'classification':state['scientific_admission'],'motor_training_eligible':False,
                   'reason':'Component pilot is technical development; study training requires independent groups'}
+        result = qualification_admission(config,task,state,result)
     except (ValueError,OSError) as error:
         result = {'status':'retained','reason':str(error),'motor_training_eligible':False}
         state.update(status='rejected',reason='Technical invalidity: '+str(error))
     state['review'] = result
     atomic(path,state)
+    return result
+
+
+def qualification_admission(config, task, state, result):
+    opened = config['data_root']/'lab'/f'{task}-native-start.json'
+    receipt = load(opened) if opened.is_file() else {}
+    qualification = receipt.get('attended_qualification',state.get('attended_qualification'))
+    if qualification is not None and qualification.get('current') is not True:
+        state['scientific_admission'] = 'pending_attended_qualification'
+        return {**result,'classification':state['scientific_admission'],'scientific_eligible':False,
+                'attended_qualification':qualification,
+                'reason':'Raw native recording retained; scientific qualification was pending at capture. Training is ineligible.'}
     return result
 
 

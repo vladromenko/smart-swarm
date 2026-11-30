@@ -186,7 +186,9 @@ def test_legacy_unbound_prepared_attempt_requires_explicit_mode_binding_and_keep
         lab_actions.native_start(config,'component-pilot-1',DATASET,{},
                                  {'explicit_user_start':True,'input_mode':'leader'})
     bound = lab_pilot.start(config,'component-pilot-1',{'input_mode':'leader'})
-    assert bound=={**legacy,'input_mode':'leader'}
+    assert all(bound[key]==value for key,value in legacy.items())
+    assert bound['input_mode']=='leader' and bound['attended_qualification']['current']
+    assert bound['motor_training_eligible'] is False
     assert not any(path=='/api/record/start' for path,_ in calls)
 
 
@@ -280,15 +282,26 @@ def test_legacy_default_start_is_original_leader_provenance(qualified_leader):
         lab_pilot.start(config,'component-pilot-1',{'input_mode':'manual'})
 
 
-@pytest.mark.parametrize('change',['missing_leader','changed_calibration','missing_receipt','unconfirmed_receipt'])
-def test_leader_binding_never_bypasses_existing_qualification_or_device_checks(qualified_leader, change):
+def test_leader_binding_never_bypasses_existing_device_checks(qualified_leader):
     config,native,receipt,window,calls = qualified_leader
-    if change=='missing_leader':native['inventory_present']['leader']=False
+    native['inventory_present']['leader']=False
+    with pytest.raises(ValueError,match='required native leader arm devices'):
+        lab_pilot.start(config,'component-pilot-1',{'input_mode':'leader'})
+    assert not lab_pilot.pilot_path(config,'component-pilot-1').exists()
+    assert not any(path=='/api/record/start' for path,_ in calls)
+
+
+@pytest.mark.parametrize('change',['changed_calibration','missing_receipt','unconfirmed_receipt'])
+def test_leader_raw_preparation_retains_missing_scientific_qualification_honestly(qualified_leader, change):
+    config,native,receipt,window,calls = qualified_leader
     if change=='changed_calibration':native['native_following_readback']['calibration_sha256']['leader']='c'*64
     if change=='missing_receipt':receipt.unlink()
     if change=='unconfirmed_receipt':
         value=load(receipt);value['operator_confirmed_framing_tracking_and_stop']=False;atomic(receipt,value)
-    with pytest.raises(ValueError,match='attended SO101 leader'):
-        lab_pilot.start(config,'component-pilot-1',{'input_mode':'leader'})
-    assert not lab_pilot.pilot_path(config,'component-pilot-1').exists()
+    state = lab_pilot.start(config,'component-pilot-1',{'input_mode':'leader'})
+    assert state['attended_qualification']['current'] is False
+    assert state['scientific_admission']=='pending_attended_qualification'
+    assert state['motor_training_eligible'] is False
+    if receipt.exists():
+        assert load(receipt).get('operator_confirmed_framing_tracking_and_stop') is (change!='unconfirmed_receipt')
     assert not any(path=='/api/record/start' for path,_ in calls)

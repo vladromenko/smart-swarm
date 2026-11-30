@@ -52,8 +52,7 @@ def start(config, task, arguments=None):
     if existing and existing['studio_dataset_id']!=binding['dataset_id']:
         raise ValueError('The retained pilot dataset binding changed')
     ready = pilot_readiness(config,input_mode)
-    if ready['status'] != 'READY_FOR_SO101_PILOT':
-        raise ValueError('Complete the current attended SO101 '+input_mode+' check before recording')
+    require_capture_readiness(ready,input_mode)
     card, = [row for row in pilot_cards(config) if row['task_id']==task]
     if not card.get('parent_attempt_id'):
         previous = [config['data_root']/'lab'/f'component-pilot-{i}.json' for i in range(1,int(task.rsplit('-',1)[1]))]
@@ -61,8 +60,21 @@ def start(config, task, arguments=None):
             raise ValueError('Complete or retain the earlier allocated pilot attempts first')
     state = existing or prepared_state(config,task,binding,card)
     state['input_mode'] = input_mode
+    state['attended_qualification'] = ready.get('attended_so101_check',{'current':False,'reason':'Qualification not supplied'})
+    state['scientific_admission'] = 'pending_attended_qualification' if not state['attended_qualification']['current'] else 'pending_native_save'
+    state['motor_training_eligible'] = False
     atomic(path, state)
     return state
+
+
+def require_capture_readiness(ready, input_mode):
+    if ready['status']=='READY_FOR_SO101_PILOT':
+        return
+    raw_leader = (input_mode=='leader' and ready['status']=='SOFTWARE_READY_AWAITING_ATTENDED_CHECK'
+                  and ready.get('blocking_issues')==[] and ready.get('recording_reservation_available') is True)
+    if not raw_leader:
+        reason = '; '.join(ready.get('blocking_issues',[]))
+        raise ValueError(reason or 'Complete the current attended SO101 '+input_mode+' check before recording')
 
 
 def prepared_state(config, task, binding, card):

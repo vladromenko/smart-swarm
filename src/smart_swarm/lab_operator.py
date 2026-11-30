@@ -82,6 +82,8 @@ def recommendation(action, context,input_mode='leader',task_kind=None):
             'start_recording':['Explicit manual Start control','Fresh native follower calibration, bounds and lease','Technical recording only; placement qualification remains separate'],
             'finish_recording':['Finish only the exact bound technical native episode'],
             'refresh':['Finalized exact native raw episode','No human outcome or scientific admission']}
+    if task_kind=='component_pilot' and input_mode=='leader':
+        requirements['start']=['Idle native writer','Fresh native devices and cameras','Raw collection; scientific qualification remains separate']
     blockers = list(context.get('blockers',[])) if action=='start' else []
     if context.get('pending_work'):
         blockers.append('Wait for operation reconciliation before another side effect')
@@ -100,7 +102,8 @@ def following(config, card):
     from .lab_progress import next_task
     from .lab_cards import all_cards
     from .lab_pilot import pilot_cards
-    if kind(card)=='station' and not card.get('component_ready_to_prepare'):
+    from .so101_modes import selected
+    if kind(card)=='station' and not card.get('component_ready_to_prepare') and selected(config)!='leader':
         return {'task_id':None,'reason':'Complete the attended SO101 check before preparing the pilot'}
     cards = pilot_cards(config) if kind(card) in ('component_pilot','station') else all_cards(config)
     return next_task(config,cards)

@@ -63,12 +63,15 @@ def native_start(config,task,dataset,raw,args):
     active_mode=status.get('native_following_readback',{}).get('input_mode','leader')
     if status.get('teleoperation_active') and active_mode!=input_mode:
         raise ValueError('The active native SO101 input mode differs from this recording request')
-    if not attended_status(config,status,input_mode)['current']:
+    qualification=attended_status(config,status,input_mode)
+    raw_leader=task.startswith('component-pilot-') and input_mode=='leader'
+    if not qualification['current'] and not raw_leader:
         raise ValueError('Complete the current attended SO101 '+input_mode+' and STOP check before recording')
     result=native_request(config,'/api/record/start',{'dataset_id':dataset,'episode_count':1,'auto_advance':False,
                           'input_mode':input_mode,'expected_stop_generation':status['native_stop_generation']})
     opened.parent.mkdir(parents=True,exist_ok=True)
-    atomic(opened,{'acknowledgement':result,'dataset_id':dataset,'input_mode':input_mode})
+    atomic(opened,{'acknowledgement':result,'dataset_id':dataset,'input_mode':input_mode,
+                  'attended_qualification':qualification,'native_stop_generation':status['native_stop_generation']})
     return result
 
 
