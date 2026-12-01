@@ -91,6 +91,8 @@ def review_episode(config, dataset, episode, export, review, *, storage_digest=N
         'review':review,'technical_integrity':proof,'segment':segment,'motion_evidence':motion,'motor_training_eligible':eligible,
         'status':'admitted_motor_development' if eligible else 'excluded_stationary' if not motion['nonstationary'] else 'retained_pending_annotation' if review['assistance']=='unknown'
                  else 'retained_failed_or_assisted','scientific_story_eligible':False,'held_out_study_eligible':False}
+    from .lab_motor import group_definition
+    record['group_definition'] = group_definition(config,review,observed)
     return write_receipt(config,record)
 
 

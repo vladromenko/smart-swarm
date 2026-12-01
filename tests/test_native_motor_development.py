@@ -145,3 +145,19 @@ def test_source_group_cannot_cross_splits_and_source_edits_invalidate_receipt(na
 
 def test_stationary_measurements_never_become_successful_motor_examples():
     assert not intake.movement([{'observation.state':[0.]*6}]*30)['nonstationary']
+
+
+def test_group_definition_does_not_invent_new_layouts_or_observed_resets(tmp_path):
+    from smart_swarm.lab_motor import group_definition,plan
+    config = {'data_root':tmp_path}
+    original = plan(config)
+    plan_path = tmp_path/'collection-plans/so101-native-motor-development-v1.json'
+    frozen_bytes = plan_path.read_bytes()
+    review = {'source_group_id':'motor-train-g02','split':'train','reset_id':'native-session-reference'}
+    observed = [{'cameras':{'top':{'path':'images/top/1.png','sha256':'a'*64,'timestamp_ns':1}}}]
+    actual = group_definition(config,review,observed)
+    assert actual['protocol']['unit']=='reset_session_block_in_one_fixed_scene'
+    assert actual['layout_generalization_claim'] is False
+    assert actual['independent_physical_reset_confirmed'] is False
+    assert actual['initial_camera_frames']==observed[0]['cameras']
+    assert plan(config)==original and plan_path.read_bytes()==frozen_bytes

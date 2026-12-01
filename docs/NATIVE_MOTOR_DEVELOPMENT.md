@@ -69,3 +69,17 @@ model-weight load, optimizer step or robot command. Actual training remains subj
 the frozen30/10 train and6/3 validation gate and the existing reservation/update/wall caps.
 No fixed cap constitutes a convergence claim. Source tests and metadata compatibility
 checks do not qualify physical policy execution or assert a completed training run.
+
+## Group definition and evidential limits
+
+The frozen allocation's original `reset/layout` wording is clarified by the separate
+immutable `native-motor-group-protocol-v1.json`; the original allocation bytes remain
+unchanged. All current cards use one fixed verified scene and the same numbered image
+regions. Groups are reset/session blocks, not demonstrated distinct layouts. Before a
+new block the operator restores the cube at marker1 with the box fixed at marker2;
+initial native frames and the native session/reset lineage are retained. The next takes
+repeat this arrangement within the same group. IDs alone establish no physical
+independence. Receipts explicitly report when reset action was not separately confirmed;
+initial frames do not invent that confirmation. Validation/test must use new captures,
+never duplicated training takes or frames. No layout-generalization claim follows from
+this collection. G01 retains the three original same-scene demonstrations conservatively.

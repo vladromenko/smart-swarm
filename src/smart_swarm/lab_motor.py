@@ -35,6 +35,7 @@ def plan(config):
     if not path.exists():
         path.parent.mkdir(parents=True,exist_ok=True)
         atomic(path,record)
+    group_protocol(config)
     return record
 
 
@@ -65,7 +66,7 @@ def make_card(row, take):
         'native_control_profile':'existing Studio leader and native STOP',
         'outcomes':['placement_succeeded','placement_failed','unknown'],
         'validation':'Immutable native save, official export and reviewed motor-development admission; no scientific story credit',
-        'allowed_actions':['start'],'layout':row['layout_rule'],'reset':'After save and outcome review, restore this group arrangement.',
+        'allowed_actions':['start'],'layout':'One fixed verified scene; this group is a reset/session block, not a novel layout.','reset':'After save and outcome review, restore this group arrangement.',
         'original_source_import_only':group=='motor-train-g01'}
 
 
@@ -225,11 +226,46 @@ def instructions(config, item):
         'finish':'Один перенос: захватить, перенести, отпустить, отвести. Finish and save или штатное окончание эпизода; дождитесь сохранения.',
         'outcomes':['placement_succeeded — кубик в коробке после отвода','placement_failed — перенос не удался','unknown — результат не виден'],
         'assistance':'Укажите attended_native_motion, manual_scene_assistance либо unknown по фактической попытке.',
-        'reset':'После просмотра и исхода вернуть кубик в исходную зону. Перестановка между попытками не является действием робота.',
-        'allocation':{'source_group_id':item['source_group_id'],'split':item['split'],'task_id':item['task_id']},
+        'reset':'Перед новой группой завершить прошлый блок, вручную вернуть кубик к метке 1 при неподвижной коробке и сохранить начальные кадры новой сессии. Между дублями той же группы вернуть кубик туда же. Это блоки сброса в одной сцене, а не разные планировки.',
+        'allocation':{'source_group_id':item['source_group_id'],'split':item['split'],'task_id':item['task_id'],
+                      'group_unit':'reset/session block in one fixed scene','layout_generalization_claim':False},
         'remaining':'План: 30 успешных train в 10 группах + 6 validation в 3 группах. Три старые записи зарезервированы в train-g01; повторять их не нужно.',
         'existing_references':imported_count,'scientific_history':False}
 
 
 def review_action(config, task, name):
     return review(config,task) if name=='review_pilot' else review_block(config)
+
+
+def group_protocol(config):
+    record = {'schema':'native-motor-group-protocol-v1','frozen_allocation':PLAN,
+        'unit':'reset_session_block_in_one_fixed_scene','layout_generalization_claim':False,
+        'positions':'The same numbered verified pickup, box and withdrawal reference regions apply to every card.',
+        'before_new_group':['Close the previous block and retain its saved episodes.',
+            'Manually restore the cube at marker 1 with the box at marker 2; retain fresh initial native camera frames.',
+            'Begin a new native capture session under the already allocated group and split.'],
+        'within_group':'Reset the cube between takes without changing the box; repeated takes belong to the same group.',
+        'independence':'A new ID alone does not demonstrate a distinct reset. Initial images and reset lineage remain review evidence; no novel-layout claim.',
+        'legacy_group':'G01 contains all three same-scene historical demonstrations conservatively, without claiming three independent layouts.',
+        'heldout':'Validation/test use new native sessions and reset observations; never duplicate train takes, frames or select checkpoints using test.'}
+    path = config['data_root']/'collection-plans/native-motor-group-protocol-v1.json'
+    if path.exists() and load(path)!=record:
+        raise ValueError('The motor group protocol clarification changed')
+    if not path.exists():
+        path.parent.mkdir(parents=True,exist_ok=True)
+        atomic(path,record)
+    return {**record,'sha256':sha256(path.read_bytes()).hexdigest()}
+
+
+def group_definition(config, review, observed):
+    if not review['source_group_id'].startswith('motor-'):
+        return None
+    protocol = group_protocol(config)
+    first = observed[0]
+    return {'protocol':protocol,'source_group_id':review['source_group_id'],'split':review['split'],
+        'reset_lineage_id':review['reset_id'],'layout_generalization_claim':False,
+        'initial_camera_frames':{role:{key:value[key] for key in ('path','sha256','timestamp_ns') if key in value}
+                                 for role,value in first.get('cameras',{}).items()},
+        'reset_evidence_status':'retrospective_same_scene_group' if review['source_group_id']=='motor-train-g01'
+                                else 'native_initial_frames_retained_operator_reset_not_separately_confirmed',
+        'independent_physical_reset_confirmed':False}
