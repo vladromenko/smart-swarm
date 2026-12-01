@@ -19,24 +19,24 @@ def require_study_release(config, task):
 
 
 def native_record(config, task, action, args):
-    from .studio import native_request, native_status
+    from .studio import native_request
+    from .lab_saved_finish import owned_session, completed_finish
     state = session_state(config, task)
     raw = native_request(config, '/api/status')['recording']
     dataset = state['studio_dataset_id']
     if action == 'start_recording':
         return native_start(config,task,dataset,raw,args)
-    if not raw.get('active') or raw.get('dataset_id') != dataset:
-        raise ValueError('The native writer does not belong to this project attempt')
-    if raw.get('episode_id') in state['preexisting_native_episode_ids']:
-        raise ValueError('The native episode predates this attempt')
+    session = owned_session(config,task,state,raw)
+    if action=='finish_recording' and raw.get('active') is False:
+        return completed_finish(config,task,state,raw,session)
+    if not raw.get('active'):
+        raise ValueError('The native writer is not active')
     if action == 'stop_recording':
         if args != {'explicit_user_stop': True}:
             raise ValueError('Explicit native STOP is required')
         return native_request(config, '/api/record/stop', {})
-    if not raw.get('session_id'):
-        raise ValueError('Native Finish requires the current native session identity')
     acknowledgement = native_request(config, '/api/lab/record/finish',
-                                     {'dataset_id':dataset,'session_id':raw['session_id']})
+                                     {'dataset_id':dataset,'session_id':session})
     path = config['data_root'] / 'lab' / f'{task}-native-finish.json'
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic(path, {'acknowledgement': acknowledgement, 'native_episode_id': raw.get('episode_id'),

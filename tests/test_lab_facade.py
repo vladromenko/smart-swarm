@@ -81,6 +81,9 @@ def test_finish_only_requests_native_save_and_does_not_admit(tmp_path, monkeypat
     trial = tmp_path/'physical-stories'/task
     trial.mkdir(parents=True)
     atomic(trial/'trial.json',{'studio_dataset_id':'ds_1234567890123456','preexisting_native_episode_ids':[]})
+    (tmp_path/'lab').mkdir()
+    atomic(tmp_path/'lab'/f'{task}-native-start.json',{'dataset_id':'ds_1234567890123456',
+        'acknowledgement':{'dataset_id':'ds_1234567890123456','session_id':'session_current'}})
     calls = []
     def native(_, endpoint, payload=None):
         calls.append(endpoint)
