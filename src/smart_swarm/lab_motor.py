@@ -150,7 +150,7 @@ def admit_saved(config, task, export, storage_digest=None):
          'reviewer':'explicit_operator_observation','evidence':[observation], 'original_intent':'motor_development'},
         storage_digest=storage_digest)
     register(config,record)
-    state.update(motor_training_eligible=record['motor_training_eligible'],motor_segment_admitted=record['motor_training_eligible'],motor_admission=record,technical_integrity=record['technical_integrity'],
+    state.update(motor_training_eligible=record['motor_training_eligible'],motor_segment_admitted=record['motor_training_eligible'],motor_admission=record if record['motor_training_eligible'] else None,technical_integrity=record['technical_integrity'],
                  scientific_admission='not_a_scientific_story')
     state['review'] = {'status':record['status'],'motor_training_eligible':record['motor_training_eligible'],
                       'admission_receipt':record['receipt'],'scientific_eligible':False}
@@ -195,7 +195,7 @@ def progress(config, scoped):
         'train_successes_admitted':counts['train'],'validation_successes_admitted':counts['validation'],
         'remaining_successes':{'train':max(0,30-counts['train']),'validation':max(0,6-counts['validation'])},
         'frozen_test_groups':10,'frozen_test_groups_completed':0,
-        'pending_annotation':sum(row['status']=='retained_pending_annotation' for row in records(config)),
+        'pending_annotation':sum(row['status'] in ('retained_pending_annotation','retained_pending_group_reset') for row in records(config)),
         'admitted_source_groups':{split:len({row['review']['source_group_id'] for row in admitted if row['review']['split']==split}) for split in counts},
         'allocation_scope':'Motor development only; prospective held-out evaluation unconsumed'}
     return result
@@ -260,12 +260,21 @@ def group_protocol(config):
 def group_definition(config, review, observed):
     if not review['source_group_id'].startswith('motor-'):
         return None
+    from .lab_motor_reset import group_reset
     protocol = group_protocol(config)
+    reset = group_reset(config,review['source_group_id'])
     first = observed[0]
     return {'protocol':protocol,'source_group_id':review['source_group_id'],'split':review['split'],
         'reset_lineage_id':review['reset_id'],'layout_generalization_claim':False,
         'initial_camera_frames':{role:{key:value[key] for key in ('path','sha256','timestamp_ns') if key in value}
                                  for role,value in first.get('cameras',{}).items()},
-        'reset_evidence_status':'retrospective_same_scene_group' if review['source_group_id']=='motor-train-g01'
-                                else 'native_initial_frames_retained_operator_reset_not_separately_confirmed',
-        'independent_physical_reset_confirmed':False}
+        'reset_evidence_status':'retrospective_same_scene_group' if review['source_group_id']=='motor-train-g01' else reset['status'],
+        'independent_physical_reset_confirmed':reset['independent_physical_reset_confirmed'],
+        'operator_reset_receipt':reset}
+
+
+def motor_action(config, task, name, args):
+    if name=='observe_pilot':
+        from .lab_motor_reset import observe
+        return observe(config,task,args)
+    return review_action(config,task,name)

@@ -79,6 +79,9 @@ def review_episode(config, dataset, episode, export, review, *, storage_digest=N
     source,metadata,proof,binding,observed = validate_source(config,dataset,episode,Path(export).absolute(),storage_digest)
     motion = movement(observed)
     eligible = motion['nonstationary'] and review['outcome']=='placement_succeeded' and review['assistance'] in ('attended_native_motion','none')
+    from .lab_motor import group_definition
+    definition = group_definition(config,review,observed)
+    eligible = eligible and reset_eligible(review,definition)
     count = len(observed)
     segment = {'story':f'native-{episode}','scene_group_id':review['source_group_id'],'split':review['split'],
         'native_episode':episode,'native_frame_manifest_sha256':sha(source/'frames.jsonl'),
@@ -90,9 +93,8 @@ def review_episode(config, dataset, episode, export, review, *, storage_digest=N
         'original_episode_metadata_sha256':sha(source/'episode.json'),'source_manifest_sha256':sha(source/'frames.jsonl'),
         'review':review,'technical_integrity':proof,'segment':segment,'motion_evidence':motion,'motor_training_eligible':eligible,
         'status':'admitted_motor_development' if eligible else 'excluded_stationary' if not motion['nonstationary'] else 'retained_pending_annotation' if review['assistance']=='unknown'
-                 else 'retained_failed_or_assisted','scientific_story_eligible':False,'held_out_study_eligible':False}
-    from .lab_motor import group_definition
-    record['group_definition'] = group_definition(config,review,observed)
+                 else 'retained_pending_group_reset' if not reset_eligible(review,definition) else 'retained_failed_or_assisted','scientific_story_eligible':False,'held_out_study_eligible':False}
+    record['group_definition'] = definition
     return write_receipt(config,record)
 
 
@@ -125,6 +127,7 @@ def records(config):
         record = load(receipt)
         checked_review(record['review'])
         eligible = record['motion_evidence']['nonstationary'] and record['review']['outcome']=='placement_succeeded' and record['review']['assistance'] in ('attended_native_motion','none')
+        eligible = eligible and reset_eligible(record['review'],record.get('group_definition'))
         if record['schema']!=SCHEMA or record['motor_training_eligible'] is not eligible:
             raise ValueError('Admission flag is inconsistent with its reviewed outcome and assistance')
         if record['review']['source_group_id']!=entry['source_group_id'] or record['review']['split']!=entry['split']:
@@ -144,3 +147,7 @@ def inventory(config):
         else:
             rejected.append({'story':record['episode_id'],'status':record['status'],'reason':record['review']['assistance']})
     return accepted,rejected
+
+
+def reset_eligible(review, definition):
+    return review['original_intent']!='motor_development' or bool(definition and definition['independent_physical_reset_confirmed'])

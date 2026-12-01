@@ -121,9 +121,9 @@ def execute(config, request):
     if name == 'replace_attempt':
         from .lab_attempts import replace
         return replace(config,task,args)
-    from .lab_motor import capture_task, is_task as motor_task, review_action
-    if motor_task(task) and name in ('review_pilot','review_motor_block'):
-        return review_action(config,task,name)
+    from .lab_motor import capture_task, is_task as motor_task, motor_action
+    if motor_task(task) and name in ('observe_pilot','review_pilot','review_motor_block'):
+        return motor_action(config,task,name,args)
     if capture_task(task) and name not in ('start_recording','finish_recording','stop_recording'):
         return component(config,task,name,args)
     if name == 'start':

@@ -161,3 +161,29 @@ def test_group_definition_does_not_invent_new_layouts_or_observed_resets(tmp_pat
     assert actual['independent_physical_reset_confirmed'] is False
     assert actual['initial_camera_frames']==observed[0]['cameras']
     assert plan(config)==original and plan_path.read_bytes()==frozen_bytes
+
+
+def test_reset_annotation_inherits_group_without_redefining_it(tmp_path,monkeypatch):
+    from smart_swarm.lab_motor_reset import observe,group_reset
+    from smart_swarm import lab_pilot_save
+    from smart_swarm.episode import atomic
+    config = {'data_root':tmp_path}
+    monkeypatch.setattr(lab_pilot_save,'observe',lambda *args:{'status':'observed'})
+    (tmp_path/'lab').mkdir()
+    for number in (1,2):
+        task = f'motor-train-g02-t{number:02d}'
+        atomic(tmp_path/'lab'/f'{task}.json',{'native_episode_id':f'ep_{number}',
+            'studio_dataset_id':'ds_fixture','raw_save':{'recording':{'ledger_sha256':str(number)}}})
+    first = observe(config,'motor-train-g02-t01',{'reset_group':'independent_manual_reset_before_group'})
+    second = observe(config,'motor-train-g02-t02',{'reset_group':'same_existing_group'})
+    assert first['group_reset']['independent_physical_reset_confirmed']
+    assert second['group_reset']['sha256']==first['group_reset']['sha256']
+    assert group_reset(config,'motor-validation-g01')['independent_physical_reset_confirmed'] is False
+    assert second['group_reset_observation']['native_episode_id']=='ep_2'
+
+
+def test_new_motor_admission_requires_factual_group_reset_but_not_legacy():
+    from smart_swarm.native_motor_intake import reset_eligible
+    assert reset_eligible({'original_intent':'ordinary_human_demonstration'},None)
+    assert not reset_eligible({'original_intent':'motor_development'},None)
+    assert reset_eligible({'original_intent':'motor_development'},{'independent_physical_reset_confirmed':True})

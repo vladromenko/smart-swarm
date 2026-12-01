@@ -83,3 +83,18 @@ independence. Receipts explicitly report when reset action was not separately co
 initial frames do not invent that confirmation. Validation/test must use new captures,
 never duplicated training takes or frames. No layout-generalization claim follows from
 this collection. G01 retains the three original same-scene demonstrations conservatively.
+
+Motor outcome annotation additionally exposes `reset_group`: `unknown`,
+`independent_manual_reset_before_group`, or `same_existing_group`. The explicit operator
+observation is saved in a separate immutable receipt. The first factual reset receipt
+binds the allocated group; subsequent takes inherit that exact group rather than adding
+independence. Unknown reset does not prevent native control, recording or saving; it
+prevents motor training admission until the factual annotation is supplied. Legacy G01
+remains the conservative retrospective ordinary-demonstration group. A batch review can
+be repeated after this annotation without rewriting earlier pending receipts.
+
+`scripts/train_physical_motor.py --preflight` accepts the same real corpus/weights/output
+arguments as fitting, reads native profile and frozen cohort eligibility, and reports
+`insufficient_data_not_started` for3 successes/1 group/0 validation. It starts no resource
+reservation, weight load or optimizer. Budget values in this inspection remain caps,
+not a measured fit budget. Active training configuration/checkpoint selection is unchanged.

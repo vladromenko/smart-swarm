@@ -159,6 +159,10 @@ def observation_fields(required_phase, task_kind, family=None):
                'choices':['placement_succeeded','placement_failed','unknown'],
                'meaning':'Observed containment after release and withdrawal'},
               {'name':'assistance','choices':assistance,'argument_values':{} if task_kind in ('component_pilot','motor_demonstration') else {'unknown':None}}]
+    if task_kind=='motor_demonstration':
+        fields.append({'name':'reset_group','argument':'reset_group',
+            'choices':['unknown','independent_manual_reset_before_group','same_existing_group'],
+            'meaning':'Перед первой попыткой группы вручную восстановлена сцена; поздние дубли используют ту же группу.'})
     if family=='F3' and required_phase=='placement_closed':
         fields.append({'name':'observed_change','choices':['confirmed','different','unknown'],'meaning':'Observed cube removal'})
     return fields

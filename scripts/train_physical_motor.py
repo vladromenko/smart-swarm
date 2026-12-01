@@ -26,6 +26,7 @@ def arguments():
     parser.add_argument('--validation-every',type=int,default=250)
     parser.add_argument('--stop-after',type=int)
     parser.add_argument('--resume',action='store_true')
+    parser.add_argument('--preflight',action='store_true',help='Inspect native profile and frozen cohort without loading weights or starting a job')
     parser.add_argument('--worker',action='store_true',help=argparse.SUPPRESS)
     return parser.parse_args()
 
@@ -45,13 +46,31 @@ def parent(args):
 
 def main():
     args = arguments()
-    if args.worker:
+    if args.preflight:
+        import json
+        print(json.dumps(preflight(args),ensure_ascii=False))
+    elif args.worker:
         options = vars(args).copy()
-        for key in ('worker','corpus','output'):
+        for key in ('worker','corpus','output','preflight'):
             options.pop(key)
         native_train(args.corpus,args.output,**options)
     else:
         parent(args)
+
+
+def preflight(args):
+    from smart_swarm.episode import load,sha
+    from smart_swarm.lab_jobs import motor_eligibility
+    from smart_swarm.native_act_profile import inspect
+    corpus = load(args.corpus)
+    eligibility = motor_eligibility(corpus)
+    profile = inspect(args.weights) if args.model=='act' and args.weights else None
+    if args.model=='act' and not args.technical and profile is None:
+        raise ValueError('Native ACT adaptation requires a reviewed existing Studio checkpoint')
+    return {'status':'cohort_eligible_not_started' if eligibility['eligible'] else 'insufficient_data_not_started',
+        'cohort':eligibility,'corpus_sha256':sha(args.corpus),'native_profile':profile,
+        'model_weights_loaded':False,'optimizer_updates':0,'resource_reservation_started':False,
+        'command_budget_is_cap_not_convergence':True,'physical_execution_qualified':False}
 
 
 def cancel_signal(*_):
