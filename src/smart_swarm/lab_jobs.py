@@ -114,8 +114,14 @@ def motor_command(config, chosen, corpus, output, resume):
         '--output',str(output),'--updates',str(chosen['updates_cap']),'--wall-seconds',str(chosen['wall_seconds_cap'])]
     if resume:
         command.append('--resume')
+    weights = local_training(config).get('weights',{})
+    if model=='act':
+        from .native_act_profile import inspect
+        if not weights.get('act'):
+            raise ValueError('Configure training_config with the reviewed native Studio ACT checkpoint')
+        inspect(weights['act'])
+        command += ['--weights',weights['act']]
     if model=='smolvla':
-        weights = local_training(config).get('weights',{})
         if not all(weights.get(key) and Path(weights[key]).is_dir() for key in ('smolvla','vision_language_backbone')):
             raise ValueError('Configure training_config with the verified local SmolVLA and backbone caches')
         command += ['--weights',weights['smolvla'],'--backbone',weights['vision_language_backbone']]

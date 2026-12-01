@@ -48,3 +48,24 @@ checkpoint must not be loaded as a two-camera policy by silently changing its
 configuration. Compatibility includes centered letterboxing, state units/order,
 normalization and the repaired native chunk execution. No new motor fit is
 claimed from the starter intake or a successful checkpoint load.
+
+## Historical ACT adaptation preparation
+
+The productive ACT path takes `training_config.weights.act`, an existing complete native
+Studio checkpoint, and calls the existing `so101_lab.inference.load_checkpoint` loader.
+Native integrity, compute admission, local loading, saved pre/post processors and saved
+normalization remain authoritative. The adapter does not create an alternate ACT model.
+The reviewed profile is RGB/state6, wrist256, chunk50/execution50, no temporal ensemble.
+Old execution1/negative ensemble configurations are preserved but refused by this profile.
+The reader projects wrist from the original two-camera export and leaves the original
+image geometry for the saved Studio centered letterbox processor. It does not stretch
+these images to the small technical pilot's128-square input. Saved historical statistics
+are identified as initial-checkpoint normalization, rather than new train-only statistics.
+The historical training exposure must remain disclosed alongside new cohort results.
+
+This path requires installed `so101_lab`, LeRobot0.6.1 and Torch in the configured native
+runtime. A processor-only dry run can inspect finite state/action/RGB output with no
+model-weight load, optimizer step or robot command. Actual training remains subject to
+the frozen30/10 train and6/3 validation gate and the existing reservation/update/wall caps.
+No fixed cap constitutes a convergence claim. Source tests and metadata compatibility
+checks do not qualify physical policy execution or assert a completed training run.

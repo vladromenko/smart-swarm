@@ -1,4 +1,4 @@
-"""Train official motor policies from verified native prefix readers and train-only statistics."""
+"""Train official motor policies from verified native readers and explicitly recorded native statistics."""
 from bisect import bisect_right
 from pathlib import Path
 import time
@@ -7,13 +7,17 @@ from .physical_motor_dataset import PhysicalMotorDataset, CAMERA_KEYS
 
 
 class NativeTrainingData(PhysicalMotorDataset):
-    def __init__(self, record, split, chunk_size, *, technical=False):
+    def __init__(self, record, split, chunk_size, *, technical=False, profile=None):
+        self.profile = profile
         super().__init__(record,split,chunk_size,technical=technical)
         self._source_groups = [row['scene_group_id'] for row in record['prefixes'] if row['split']==split]
 
     def __getitem__(self, index):
         row = super().__getitem__(index)
         import torch.nn.functional as functional
+        if self.profile:
+            return {key:value for key,value in row.items()
+                    if key not in CAMERA_KEYS or key in self.profile['cameras']}
         for camera in CAMERA_KEYS:
             row[camera] = functional.interpolate(row[camera][None], size=(128,128), mode='bilinear', align_corners=False)[0]
         return row
@@ -49,6 +53,9 @@ def training_statistics(reader):
 
 
 def policy_for(model, stats, *, technical=False, weights=None, backbone=None):
+    if model=='act' and weights is not None and not technical:
+        from .native_act_profile import load_policy
+        return load_policy(weights)
     from lerobot.configs.types import PolicyFeature, FeatureType
     from lerobot.policies.act.configuration_act import ACTConfig
     from lerobot.policies.factory import get_policy_class, make_pre_post_processors
@@ -103,6 +110,9 @@ def reload_evaluate(checkpoint, reader):
     from lerobot.configs import PreTrainedConfig
     from lerobot.policies.factory import get_policy_class, make_pre_post_processors
     from .native_validation import evaluate
+    if reader.profile:
+        from so101_lab.policies import components
+        components('act')
     config = PreTrainedConfig.from_pretrained(str(checkpoint))
     policy = get_policy_class(config.type).from_pretrained(str(checkpoint),config=config).eval()
     pre, post = make_pre_post_processors(config,pretrained_path=str(checkpoint))

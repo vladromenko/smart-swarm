@@ -24,18 +24,22 @@ def initialize(corpus, output, options):
     split = 'development' if technical else 'train'
     if not technical and not motor_eligibility(record)['eligible']:
         raise ValueError('INSUFFICIENT_DATA. Independent train and validation groups are required')
-    chunk = 3 if technical else 50 if model=='smolvla' else 24
-    reader = NativeTrainingData(record,split,chunk,technical=technical)
-    validation = reader if technical else NativeTrainingData(record,'validation',chunk)
+    profile = act_profile(options)
+    chunk = profile['chunk_size'] if profile else 3 if technical else 50 if model=='smolvla' else 24
+    reader = NativeTrainingData(record,split,chunk,technical=technical,profile=profile)
+    validation = reader if technical else NativeTrainingData(record,'validation',chunk,profile=profile)
     if not len(reader) or not len(validation):
         raise ValueError('INSUFFICIENT_DATA. Empty training or validation cohort')
     identity = {key:options[key] for key in ('model','technical','updates','weights','backbone','batch_size')}
-    identity.update(corpus_sha256=sha(corpus),ordered_cameras=list(CAMERA_KEYS),device='cpu',precision='float32',
+    identity.update(corpus_sha256=sha(corpus),ordered_cameras=profile['cameras'] if profile else list(CAMERA_KEYS),
+                    device='cpu',precision='float32',
                     initialization=initialization(options),seed=3,
                     selection='minimum full-validation mean group native action MAE, first checkpoint wins ties')
+    if profile:
+        identity['native_profile'] = profile
     identity = {key:str(value) if isinstance(value,Path) else value for key,value in identity.items()}
     output.mkdir(parents=True,exist_ok=options['resume'])
-    policy, pre, post = policy_for(model,training_statistics(reader),technical=technical,
+    policy, pre, post = policy_for(model,{} if profile else training_statistics(reader),technical=technical,
                                    weights=options['weights'],backbone=options['backbone'])
     optimizer = torch.optim.AdamW(policy.parameters(),lr=1e-5)
     ctx = SimpleNamespace(output=output,identity=identity,policy=policy,pre=pre,post=post,optimizer=optimizer,
@@ -133,11 +137,11 @@ def report(ctx):
         'sample_ids':[ctx.reader.identity(i) for i in ctx.indices],'coverage':ctx.sampler.coverage(ctx.indices),
         'checkpoint':str(ctx.output/'best_model'),'last_checkpoint':str(ctx.output/'pretrained_model'),
         'resume_state':str(ctx.output/'resume.pt'),'selected_update':ctx.best_step,'evaluation':proof,
-        'normalization_source':'training prefix rows only','elapsed_s':ctx.elapsed,'closed_loop_manipulations':0,
+        'normalization_source':(ctx.identity.get('native_profile') or {}).get('normalization_source','training prefix rows only'),'elapsed_s':ctx.elapsed,'closed_loop_manipulations':0,
         'technical_validation_overlap':ctx.identity['technical'],'lerobot_version':version('lerobot'),
         'source':'synthetic_test' if ctx.identity['technical'] else 'hardware',
         'run_mode':'native_replay_fixture' if ctx.identity['technical'] else 'hardware_recordings',
-        'image_profile':'native-two-rgb-128-v1','execution_qualification':'not_granted',
+        'image_profile':(ctx.identity.get('native_profile') or {}).get('kind','native-two-rgb-128-v1'),'execution_qualification':'not_granted',
         'resource_receipt':os.environ.get('SMART_SWARM_RESOURCE_RECEIPT'),'final_test_accessed':False}
     atomic(ctx.output/'run.json',record)
     return record
@@ -163,3 +167,12 @@ def clear_cancel(ctx, options):
     path = ctx.output/'cancel.request'
     if path.exists() and path.read_bytes()==options.get('cancel_at_start'):
         path.unlink()
+
+
+def act_profile(options):
+    if options['model']=='act' and not options['technical']:
+        if options['weights'] is None:
+            raise ValueError('Native ACT adaptation requires a reviewed existing Studio checkpoint')
+        from .native_act_profile import inspect
+        return inspect(options['weights'])
+    return None
