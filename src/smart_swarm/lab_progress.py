@@ -105,7 +105,7 @@ def next_task(config, cards):
         state = by_task.get(identifier)
         if state is None or state['status'] not in ('complete','incomplete','rejected'):
             return {'task_id':identifier,'reason':'Resume the retained attempt' if state else 'Next unrecorded allocation',
-                    'coverage_gap':card.get('family','component pilot'),'split':card['split'],
+                    'coverage_gap':card.get('family') or ('Native motor demonstration collection' if card.get('dataset_intent')=='human_motor_development' else 'Component pilot'),'split':card['split'],
                     'allocation_id':card.get('allocation_id',identifier),'parent_attempt_id':card.get('parent_attempt_id'),
                     'attempt_number':card.get('attempt_number',1)}
     return {'task_id':None,'reason':'Review technical deficits and permitted replacements before expansion'}

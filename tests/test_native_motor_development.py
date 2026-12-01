@@ -17,6 +17,7 @@ def test_frozen_plan_separates_source_groups_splits_and_prospective_evaluation(t
     record=lab_motor.plan(cfg)
     assert len(record['groups'])==13 and len(record['prospective_evaluation'])==10
     cards=lab_motor.cards(cfg)
+    assert next_task(cfg,cards)['coverage_gap']=='Native motor demonstration collection'
     assert sum(row['split']=='train' for row in cards)==30
     assert sum(row['split']=='validation' for row in cards)==6
     assert all(row['split']!='test' for row in cards)
