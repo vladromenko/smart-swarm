@@ -33,9 +33,12 @@ def motor_eligibility(record):
     check_segments(record['prefixes'], technical=False)
     groups = {row['scene_group_id'] for row in record['prefixes'] if row['split']=='train'}
     validation = {row['scene_group_id'] for row in record['prefixes'] if row['split']=='validation'}
-    ready = len(groups) >= 10 and bool(validation)
+    counts = {split:sum(row['split']==split for row in record['prefixes']) for split in ('train','validation')}
+    bounded = bool(record.get('motor_cohort_plan'))
+    ready = (len(groups)>=10 and len(validation)>=3 and counts['train']>=30 and counts['validation']>=6) if bounded else len(groups)>=10 and bool(validation)
     return {'eligible':ready,'train_source_groups':len(groups),'validation_source_groups':len(validation),
-            'reason':None if ready else 'INSUFFICIENT_DATA. Need 10 independent training groups and separate validation.'}
+            'episodes_by_split':counts,'required':{'train_groups':10,'validation_groups':3,'train_successes':30,'validation_successes':6} if bounded else None,
+            'reason':None if ready else 'INSUFFICIENT_DATA. Complete the frozen motor groups and separate validation; no automatic requirement reduction.'}
 
 
 def submit_motor(config, args):

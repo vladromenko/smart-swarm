@@ -48,7 +48,7 @@ def evidence(config, request):
 def retain_uncertain_component(config, request):
     """Retain an unasserted recorder effect only after authoritative native idle readback."""
     task = request['target_id']
-    if not task.startswith('component-pilot-') or request['action'] not in ('start_recording','finish_recording','stop_recording'):
+    if not task.startswith(('component-pilot-','motor-')) or request['action'] not in ('start_recording','finish_recording','stop_recording'):
         return None
     from .studio import native_status
     from .lab_pilot import pilot_path

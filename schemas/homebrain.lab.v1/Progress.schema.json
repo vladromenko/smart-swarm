@@ -80,6 +80,47 @@
       "default": {},
       "title": "Source Groups",
       "type": "object"
+    },
+    "admitted_motor_demonstrations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "train_successes_admitted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "validation_successes_admitted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "frozen_test_groups": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "frozen_test_groups_completed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pending_annotation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "remaining_successes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "admitted_source_groups": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "allocation_scope": {
+      "type": "string"
     }
   },
   "required": [

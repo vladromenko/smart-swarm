@@ -61,7 +61,7 @@ def test_replacement_preserves_raw_source_group_split_and_is_idempotent(tmp_path
     counts = progress(config,'component_pilot')
     assert counts['attempts']==1 and counts['saved_raw']==1 and counts['admitted_story']==0
     assert counts['source_groups']['outstanding_replacements']==0
-    assert progress(config)['denominators']=={'component_pilot':4,'development':24,'study':320,'paired_control':48}
+    assert progress(config)['denominators']=={'motor_development':36,'component_pilot':4,'development':24,'study':320,'paired_control':48}
 
 
 def test_observed_task_failure_is_not_a_replacement_reason(tmp_path):

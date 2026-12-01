@@ -14,7 +14,7 @@ def descriptor():
     return {'api_version': API, 'project_id': PROJECT, 'version': '0.3.0',
             'protocol_revisions': [VERSION, 'physical-stories-v1', 'smart-swarm-physical-study-v1'],
             'contract_sha256': CONTRACT_SHA, 'modes': ['hardware', 'mujoco', 'replay', 'fixture'],
-            'task_groups': ['station_setup', 'component_pilot', 'development', 'study', 'paired_control'],
+            'task_groups': ['station_setup', 'motor_development', 'component_pilot', 'development', 'study', 'paired_control'],
             'required_capabilities': ['studio.record', 'studio.control', 'studio.stop', 'explorer.capture', 'compute.reserve'],
             'plugin_entrypoint': 'smart_swarm.lab_api:HomebrainProject',
             'transport': 'stdio-jsonl', 'schema': 'schemas/homebrain.lab.v1'}
@@ -26,7 +26,7 @@ def all_cards(config):
     cards = original + (load(path)['cards'] if path.exists() else [])
     from .lab_attempts import registry, replacement_card
     for item in registry(config)['attempts']:
-        if item['kind'] not in ('component_pilot','technical_hardware_check'):
+        if item['kind'] not in ('component_pilot','technical_hardware_check','motor_demonstration'):
             parent, = [row for row in cards if row['story_id']==item['allocation_id']]
             cards.append(replacement_card(parent,item))
     return cards
@@ -68,7 +68,7 @@ def revision(config, task):
     from .lab_technical import is_task, state_path
     if is_task(config,task):
         path = state_path(config,task)
-    elif task.startswith('component-pilot-'):
+    elif task.startswith(('component-pilot-','motor-')):
         from .lab_pilot import pilot_path
         path = pilot_path(config, task)
     else:
@@ -89,6 +89,10 @@ def task_list(config, group='development', offset=0, limit=24):
         from .lab_technical import cards as technical_cards, present as technical
         cards = [present(config,station_card()),*[technical(config,row['task_id']) for row in technical_cards(config)]]
         return {'tasks':cards[offset:offset+limit],'total':len(cards)}
+    if group == 'motor_development':
+        from .lab_motor import cards, present
+        values = cards(config)
+        return {'tasks':[present(config,row) for row in values[offset:offset+limit]],'total':len(values)}
     if group == 'component_pilot':
         from .lab_pilot import pilot_cards, present
         cards = pilot_cards(config)

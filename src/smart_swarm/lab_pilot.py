@@ -34,6 +34,10 @@ def pilot_cards(config=None):
 
 
 def pilot_path(config, task):
+    from .lab_motor import is_task, card
+    if is_task(task):
+        card(config,task)
+        return config['data_root'] / 'lab' / f'{task}.json'
     if task not in {row['task_id'] for row in pilot_cards(config)}:
         raise ValueError('Unknown SO101 component attempt')
     return config['data_root'] / 'lab' / f'{task}.json'
@@ -53,8 +57,9 @@ def start(config, task, arguments=None):
         raise ValueError('The retained pilot dataset binding changed')
     ready = pilot_readiness(config,input_mode)
     require_capture_readiness(ready,input_mode)
-    card, = [row for row in pilot_cards(config) if row['task_id']==task]
-    if not card.get('parent_attempt_id'):
+    from .lab_motor import is_task, card as motor_card
+    card = motor_card(config,task) if is_task(task) else next(row for row in pilot_cards(config) if row['task_id']==task)
+    if not is_task(task) and not card.get('parent_attempt_id'):
         previous = [config['data_root']/'lab'/f'component-pilot-{i}.json' for i in range(1,int(task.rsplit('-',1)[1]))]
         if any(not p.exists() or load(p)['status'] not in ('complete','incomplete','rejected') for p in previous):
             raise ValueError('Complete or retain the earlier allocated pilot attempts first')
@@ -81,7 +86,8 @@ def prepared_state(config, task, binding, card):
     records = native_request(config, f"/api/episodes/{binding['dataset_id']}?include_frames=false")
     return {'status':'placement_recording','studio_dataset_id':binding['dataset_id'],
             'preexisting_native_episode_ids':[row['id'] for row in records],'task_id':task,
-            'task_kind':'component_pilot','allocation_id':card.get('allocation_id',task)}
+            'task_kind':'motor_demonstration' if card.get('dataset_intent')=='human_motor_development' else 'component_pilot',
+            'allocation_id':card.get('allocation_id',task),'source_group_id':card['source_group_id'],'split':card['split']}
 
 
 def observe(config, task, args):

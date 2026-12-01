@@ -135,7 +135,16 @@ def publish(config):
 
     root = config["data_root"] / "physical-stories"
     segments, rejected = inventory(config, root, all_cards(config))
+    from .native_motor_intake import inventory as ordinary_inventory
+    ordinary,ordinary_rejections = ordinary_inventory(config)
+    identities = {row['native_export']['source_frame_manifest_sha256'] for row in segments}
+    duplicate = [row for row in ordinary if row['native_export']['source_frame_manifest_sha256'] in identities]
+    segments += [row for row in ordinary if row not in duplicate]
+    rejected += ordinary_rejections + [{'story':row['native_episode'],'status':'duplicate_source',
+        'reason':'Same native episode already supplies a scientific placement prefix'} for row in duplicate]
     record = corpus_record(segments)
+    from .lab_motor import plan
+    record['motor_cohort_plan'] = plan(config)
     manifest = None
     if segments:
         digest = sha256(json_bytes(record) + b"\n").hexdigest()

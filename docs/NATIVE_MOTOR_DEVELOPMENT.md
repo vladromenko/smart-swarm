@@ -1,0 +1,50 @@
+# Reviewed native motor development
+
+The `motor_development` group is a motor-data collection workflow. It reuses the
+existing native Studio recorder, input owner, STOP, writer completion and replay
+bindings. It does not allocate distributed scientific stories or held-out trials.
+Technical component cards retain their original technical classification.
+
+The first prospective task is `motor-train-g02-t01`. The frozen pilot allocation
+has ten train source groups with three successful takes each, three validation
+groups with two successful takes each, and ten prospective, unconsumed test reset
+groups. Three existing ordinary demonstrations are referenced as one conservative
+train group (`motor-train-g01`), rather than being recorded again or treated as
+three distinct layouts. Scene grouping is fixed before collection; captured
+initial views and actual resets remain the evidence for the physical arrangement.
+
+`native_motor_intake` reviews exact original native episodes and official Studio
+exports through `physical_motor_prefix.official_prefix`. Its content-addressed
+admission receipts retain original intent, source identities, measured-motion
+spans, camera/calibration/action contracts, observed outcome, assistance, group,
+split and review evidence. Unknown assistance stays pending; stationary and
+technical captures are not admitted by changing a training flag. An updated
+factual annotation creates a new receipt; previous source data and receipts stay
+unchanged. Motor-development admission never grants scientific-story eligibility.
+
+During collection, `review_pilot` verifies the authoritative closed episode
+metadata and frame-ledger identity after the saved outcome. It does not run a
+whole-dataset export or full image validation between takes. Its explicit
+`raw_save_verified_pending_batch` status is not a training admission. The separate
+`review_motor_block` action performs existing native export/full validation and
+issues immutable admissions between collection blocks. A valid failed motor take
+remains retained; a `motor_development_retry` preserves its source group and split
+without calling it a new independent group or a technical failure.
+
+Progress distinguishes saved episodes, technically valid episodes, admitted motor
+demonstrations, complete scientific histories and prospectively frozen test
+groups. Prospective test groups are not completed evaluations. Training admission
+for this cohort requires 30 admitted train successes across ten groups and six
+validation successes across three groups. It is not lowered because data are
+scarce. Native action chunks remain inside their original episode boundaries.
+
+Operator card references are unchanged private JPEGs from the existing shared
+preview, with receipt hashes, source age and camera roles. They are operator
+references, not policy observations, calibration coordinates or native export
+images. No image or runtime path is committed here.
+
+The existing historical wrist-only ACT assets remain separate. A wrist-only
+checkpoint must not be loaded as a two-camera policy by silently changing its
+configuration. Compatibility includes centered letterboxing, state units/order,
+normalization and the repaired native chunk execution. No new motor fit is
+claimed from the starter intake or a successful checkpoint load.

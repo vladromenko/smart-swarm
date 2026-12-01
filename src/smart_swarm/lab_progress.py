@@ -3,10 +3,12 @@ from .episode import load
 from .lab_attempts import registry
 from pathlib import Path
 
-TARGETS = {'component_pilot':4,'development':24,'study':320,'paired_control':48}
+TARGETS = {'motor_development':36,'component_pilot':4,'development':24,'study':320,'paired_control':48}
 
 
 def scope_of(state):
+    if state.get('task_kind')=='motor_demonstration':
+        return 'motor_development'
     if state.get('task_kind')=='component_pilot':
         return 'component_pilot'
     card = state.get('card',{})
@@ -17,7 +19,8 @@ def states(config):
     root = config['data_root']
     story = [load(path) for path in (root/'physical-stories').glob('*/trial.json')]
     pilot = [load(path) for path in (root/'lab').glob('component-pilot-*.json')]
-    return reviewed(config,story) + [{**row,'task_kind':'component_pilot'} for row in pilot if row.get('task_id') and row.get('status')]
+    from .lab_motor import states as motor_states
+    return reviewed(config,story) + [{**row,'task_kind':'component_pilot'} for row in pilot if row.get('task_id') and row.get('status')] + motor_states(config)
 
 
 def reviewed(config, rows):
@@ -62,7 +65,7 @@ def tally(rows, scope, replacements):
             'pending':sum(row['status'] not in terminal for row in rows),
             'incomplete':sum(row['status'] in ('incomplete','rejected') for row in rows),
             'denominators':{'allocation_targets':TARGETS.get(scope)},
-            'source_groups':{'attempted':len({row.get('card',{}).get('source_group_id',row.get('allocation_id')) for row in rows}),
+            'source_groups':{'attempted':len({row.get('card',{}).get('source_group_id',row.get('source_group_id',row.get('allocation_id'))) for row in rows}),
                              'consumed_test_deficits':sum(row['status'] in ('incomplete','rejected') and consumed_test(row) for row in rows),
                              'outstanding_replacements':sum(row['status'] in ('incomplete','rejected')
                                 and not consumed_test(row)
@@ -79,6 +82,8 @@ def progress(config, scope='all'):
     rows = states(config)
     replaced = {item['parent_attempt_id'] for item in registry(config)['attempts']}
     scoped = {name:tally([row for row in rows if scope_of(row)==name],name,replaced) for name in TARGETS}
+    from .lab_motor import progress as motor_progress
+    scoped['motor_development'] = motor_progress(config,scoped['motor_development'])
     if scope!='all':
         return scoped[scope]
     total = tally(rows,'all',replaced)
@@ -94,7 +99,7 @@ def next_task(config, cards):
         if state and state['status'] not in ('complete','incomplete','rejected'):
             return 0
         return 1 if not state and card.get('parent_attempt_id') else 2 if not state else 3
-    ordered = sorted(cards,key=priority)
+    ordered = sorted((card for card in cards if not card.get('original_source_import_only')),key=priority)
     for card in ordered:
         identifier = card.get('task_id',card.get('story_id'))
         state = by_task.get(identifier)

@@ -38,7 +38,7 @@ class HomebrainProject:
         operator = workflow(self.domain.config,target,self.domain.present_card(target),raw['step'],raw['allowed_actions'],raw)
         number = self.domain.store.revision(target, raw['revision'])
         project_state = {'task_revision_sha256':raw['revision'],'operator':operator,'required_phase':operator['required_phase']}
-        if operator['task_kind']=='component_pilot':
+        if operator['task_kind'] in ('component_pilot','motor_demonstration'):
             from .lab_pilot_mode import qualifications
             project_state.update(input_mode=operator['input_mode']['selected'],input_mode_bound=operator['input_mode']['bound'],
                                  input_mode_qualification=qualifications(self.domain.config))

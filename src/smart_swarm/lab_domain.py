@@ -23,12 +23,15 @@ def session_state(config, task):
     from .lab_technical import is_task, state
     if is_task(config,task):
         return state(config,task)
-    if task.startswith('component-pilot-'):
+    from .lab_motor import capture_task, is_task as motor_task, imported_state
+    if motor_task(task) and imported_state(config,task) is not None:
+        return imported_state(config,task)
+    if capture_task(task):
         from .lab_pilot import pilot_path
         path = pilot_path(config, task)
         if not path.exists():
             return None
-        state = {**load(path),'task_kind':'component_pilot'}
+        state = {**load(path),'task_kind':'motor_demonstration' if motor_task(task) else 'component_pilot'}
         state.pop('markers',None)
         return state
     path = config['data_root'] / 'physical-stories' / task / 'trial.json'

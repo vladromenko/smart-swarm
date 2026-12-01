@@ -30,7 +30,8 @@ def refresh(config, task, *, path=None):
         return {'status':'pending','reason':'Waiting for the exact native Start session receipt'}
     from .lab_pilot_mode import selection
     from .so101_modes import episode_mode
-    input_mode = selection(config,task,state)['selected'] if task.startswith('component-pilot-') else None
+    from .lab_motor import capture_task
+    input_mode = selection(config,task,state)['selected'] if capture_task(task) else None
     records = native_request(config,f'/api/episodes/{dataset}?include_frames=false')
     finish = config['data_root']/'lab'/f'{task}-native-finish.json'
     expected = load(finish).get('native_episode_id') if finish.exists() else state.get('native_episode_id')

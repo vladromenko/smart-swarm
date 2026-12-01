@@ -54,7 +54,8 @@ def native_start(config,task,dataset,raw,args):
     opened=config['data_root']/'lab'/f'{task}-native-start.json'
     if opened.exists() or raw.get('active') or args.get('explicit_user_start') is not True or set(args)-{'explicit_user_start','input_mode'}:
         raise ValueError('Recording needs an explicit operator start and idle native writer')
-    if task.startswith('component-pilot-'):
+    from .lab_motor import capture_task
+    if capture_task(task):
         from .lab_pilot_mode import recording_mode
         input_mode=recording_mode(config,task,dataset,args)
     else:
@@ -64,7 +65,7 @@ def native_start(config,task,dataset,raw,args):
     if status.get('teleoperation_active') and active_mode!=input_mode:
         raise ValueError('The active native SO101 input mode differs from this recording request')
     qualification=attended_status(config,status,input_mode)
-    raw_leader=task.startswith('component-pilot-') and input_mode=='leader'
+    raw_leader=capture_task(task) and input_mode=='leader'
     if not qualification['current'] and not raw_leader:
         raise ValueError('Complete the current attended SO101 '+input_mode+' and STOP check before recording')
     result=native_request(config,'/api/record/start',{'dataset_id':dataset,'episode_count':1,'auto_advance':False,
@@ -120,7 +121,10 @@ def execute(config, request):
     if name == 'replace_attempt':
         from .lab_attempts import replace
         return replace(config,task,args)
-    if task.startswith('component-pilot-') and name not in ('start_recording','finish_recording','stop_recording'):
+    from .lab_motor import capture_task, is_task as motor_task, review_action
+    if motor_task(task) and name in ('review_pilot','review_motor_block'):
+        return review_action(config,task,name)
+    if capture_task(task) and name not in ('start_recording','finish_recording','stop_recording'):
         return component(config,task,name,args)
     if name == 'start':
         require_study_release(config, task)

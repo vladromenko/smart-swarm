@@ -28,6 +28,11 @@ def qualification_result(result):
 
 
 def saved_state(config, task):
+    from .lab_motor import is_task, imported_state
+    if is_task(task):
+        retained = imported_state(config,task)
+        if retained is not None:
+            return retained
     from .lab_pilot import pilot_path
     path = pilot_path(config,task)
     return load(path) if path.is_file() else {}
@@ -56,7 +61,7 @@ def inherited_mode(config, task, seen=None):
         raise ValueError('Pilot replacement lineage is cyclic')
     seen.add(task)
     item = next((row for row in registry(config)['attempts'] if row['attempt_id']==task),None)
-    if not item or item['kind']!='component_pilot':
+    if not item or item['kind'] not in ('component_pilot','motor_demonstration'):
         return None
     if item.get('input_mode') is not None:
         return mode(item['input_mode'])
