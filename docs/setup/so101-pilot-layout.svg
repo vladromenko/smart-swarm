@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="540" viewBox="0 0 800 540">
+<rect width="800" height="540" fill="#f4f5f0"/><g font-family="sans-serif" fill="#142635">
+<text x="30" y="35" font-size="23">SO101 component pilot: top-view setup</text>
+<text x="30" y="62" font-size="14">Observed 29 Nov 2026. Diagram is approximate; native calibration defines reach.</text>
+<rect x="90" y="90" width="640" height="360" fill="white" stroke="#768482"/>
+<rect x="135" y="230" width="165" height="155" rx="8" fill="#dadbd3" stroke="#768482" stroke-width="6"/>
+<text x="145" y="306" font-size="17">Open carrier</text>
+<rect x="430" y="324" width="30" height="30" fill="#2557bc"/>
+<text x="475" y="348" font-size="17">Cube pickup</text>
+<path d="M455 90v100l-12 35" stroke="#56666b" stroke-width="35" fill="none"/>
+<text x="495" y="167" font-size="17">SO101</text>
+<path d="M430 337Q330 175 225 260" stroke="#e0a136" stroke-width="4" fill="none"/>
+<text x="290" y="255" font-size="14">Demonstrate placement</text>
+<text x="30" y="480" font-size="15">Top: retain pickup, carrier and final containment. Wrist: check pickup and release.</text>
+<text x="30" y="506" font-size="15">Keep cables clear. Record the actual result. No floor transfer belongs to this pilot.</text>
+</g></svg>

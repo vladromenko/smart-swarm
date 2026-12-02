@@ -2,6 +2,8 @@
 
 Smart Swarm studies whether robots can find a hidden object by combining separate visual histories. In the shared MuJoCo scenario, SO101 observes a placement attempt, Tank observes container relocation, and ROSMASTER chooses a search location or requests inspection. Failed placement and incomplete evidence are part of the task.
 
+Current Homebrain Lab work: [29 November status](docs/LAB_PASS_2026-11-29.md), [operator guide in Russian](docs/LAB_OPERATOR_RU.md), [first evening](docs/FIRST_EVENING_RU.md), [operator contract](docs/LAB_OPERATOR_CONTRACT.md), and [native research jobs](docs/LAB_TRAINING.md). Physical collection and model competence remain separately gated.
+
 ## Start with the software and contract checks
 
 Use Python 3.11 or later. From a virtual environment in this checkout, install the package and its test dependency.
@@ -41,3 +43,12 @@ The independent simulation uses 100 source worlds and reports seven methods at t
 - [Reuse and model assets](docs/REUSE_MAP.md)
 - [Operator guide](docs/OPERATOR_GUIDE.md)
 - [Experiment descriptor template](experiment.example.json)
+
+## Homebrain Lab project integration
+
+The noninteractive project plugin exposes task cards, durable actions, progress, native save/recovery and the physical study allocation to the common Homebrain Lab workspace. The typed facade and its current integration limits are documented in the integration guide. The operator setup guide is also available in Russian.
+
+- [Project facade and native training bridge](docs/LAB_INTEGRATION.md)
+- [Russian operator guide](docs/LAB_OPERATOR_RU.md)
+- [Canonical contract schemas](schemas/homebrain.lab.v1)
+- [Validation evidence](fixtures/lab/validation.json)

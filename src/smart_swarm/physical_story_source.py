@@ -131,8 +131,9 @@ def story_progress(config):
 
 
 def card_for(config, identifier):
-    plan = prepare(config)
-    matches = [row for row in plan["cards"] if row["story_id"] == identifier]
+    from .lab_cards import all_cards
+
+    matches = [row for row in all_cards(config) if row["story_id"] == identifier]
     if not matches:
         raise ValueError("Use one of the prepared physical story IDs")
     return matches[0]
@@ -251,9 +252,10 @@ def launch_fleet(config, directory):
     return None
 
 
-def device_blockers(team):
+def device_blockers(team,input_mode='leader'):
+    from .so101_modes import devices
     studio = team["so101_studio"]
-    missing = [name for name, present in studio["inventory_present"].items() if not present]
+    missing = [name for name in devices(input_mode) if not studio['inventory_present'].get(name)]
     issues = []
     if studio["native_stop_check_required"]:
         issues.append(("OFFLINE", "Studio requires its hardware STOP check before another session"))
@@ -274,11 +276,13 @@ def device_blockers(team):
 
 
 def story_readiness(config):
+    from .so101_modes import selected,requirements
+    input_mode=selected(config)
     team = native_team_status(config, probe_rosmaster=False)
     studio = team["so101_studio"]
     attended = attended_status(config, studio)
     rgb = team["story_observation_readiness"]
-    issues = device_blockers(team)
+    issues = device_blockers(team,input_mode)
     issues.extend(("OFFLINE", issue) for issue in rgb["issues"])
     installation = recording_installation(config)
     storage = fleet_storage_blocker(installation["native_capture_storage"])
@@ -298,7 +302,7 @@ def story_readiness(config):
             "capture_budget": capture_budget(config, installation["native_capture_storage"],
                                              team.get("capture_volume_reference")),
             "attended_so101_check": attended, "pending_attended_checks": pending_attended_setup(attended),
-            "motion_requested": False, "recording_started": False}
+            "motion_requested": False, "recording_started": False,'input_mode':input_mode,'mode_requirements':requirements(input_mode)}
 
 
 def recording_reservation_check(config, issues):
